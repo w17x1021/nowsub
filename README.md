@@ -10,15 +10,23 @@ NowSub！是一款 Windows 实时字幕工具。选好麦克风或音频通道�
 
 本分支在官方 0.2.29 基础上增加了 GPU 加速、OCR 弹幕窗等功能。
 
-| 文件 | 说明 | 大小 |
-| --- | --- | --- |
-| [NowSub-0.2.29-custom.zip](release/NowSub-0.2.29-custom.zip) | **完整安装包**（解压即用，含核心程序与模块） | 25.8 MB |
-| [NowSub.exe](release/NowSub.exe) | 核心主程序（单独下载，需自行补齐 modules 等目录） | 23.5 MB |
-| [NowSub-新功能说明.txt](release/NowSub-新功能说明.txt) | 新功能详细说明 | 9.7 KB |
+三种下载方式，**任选一种**即可（功能完全一样）：
+
+| 方式 | 文件 | 适合谁 | 大小 |
+| --- | --- | --- | --- |
+| **① 安装程序**（推荐） | [NowSub-Setup-0.2.29.exe](release/NowSub-Setup-0.2.29.exe) | 想双击安装、自选目录、自动建快捷方式 | 25.9 MB |
+| **② 完整压缩包** | [NowSub-0.2.29-custom.zip](release/NowSub-0.2.29-custom.zip) | 想手动解压、绿色便携 | 25.8 MB |
+| **③ 单文件版** | [NowSub-Standalone.exe](release/NowSub-Standalone.exe) | 只要一个 exe，首次运行自动释放模块 | 59.6 MB |
+
+**各方式说明：**
+
+- **① 安装程序**：双击 → 选择安装目录 → 自动解压并创建桌面/开始菜单快捷方式 → 可直接启动。数据保存在安装目录内，卸载直接删文件夹。
+- **② 完整压缩包**：解压到任意目录，双击 `启动NowSub.bat` 或 `NowSub.exe`。最轻量。
+- **③ 单文件版**：下载一个 exe 放到任意空文件夹里运行即可。**首次启动会自动在同目录释放 `modules`、`bundled-skins`、`effects`**（约 105 MB），之后就是完整的绿色版。
 
 > 也可以直接到 [Releases](https://github.com/w17x1021/nowsub/releases) 页面下载。
 
-**增强内容**：语音识别 GPU 加速（CUDA）· 多档语音模型 · GPU 翻译引擎 · OCR 屏幕字幕识别 + 透明弹幕窗 · 双通道字幕布局 · 自定义安装目录
+**增强内容**：语音识别 GPU 加速（CUDA）· 多档语音模型 · GPU 翻译引擎 · OCR 屏幕字幕识别 + 透明弹幕窗 · 双通道字幕布局
 
 使用说明见 [NowSub-新功能说明.txt](release/NowSub-新功能说明.txt)。
 

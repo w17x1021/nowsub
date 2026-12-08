@@ -1738,6 +1738,39 @@ fn cuda_pack_install(runtime: &Path, progress: &dyn Fn(u8)) -> Result<()> {
 
 const CUDA_SENSEVOICE: &[u8] = include_bytes!("../assets/cuda-sensevoice.nowsub");
 
+/// 单文件版内置资源：modules / bundled-skins / effects
+const FULL_BUNDLE: &[u8] = include_bytes!("../assets/full-bundle.zip");
+
+/// 首次运行时释放内置资源，实现"单文件 exe 即可用"
+fn ensure_bundle(runtime: &Path) -> Result<()> {
+    let marker = runtime.join("modules").join("sensevoice.asr.nowsub");
+    if marker.is_file() {
+        return Ok(());
+    }
+    log::info("bundle", "extracting embedded resources");
+    let reader = std::io::Cursor::new(FULL_BUNDLE);
+    let mut archive = zip::ZipArchive::new(reader).context("内置资源包损坏")?;
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index)?;
+        let Some(path) = entry.enclosed_name() else { continue };
+        let target = runtime.join(&path);
+        if entry.is_dir() {
+            fs::create_dir_all(&target).ok();
+            continue;
+        }
+        if target.is_file() {
+            continue;
+        }
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent).ok();
+        }
+        let mut file = fs::File::create(&target)?;
+        std::io::copy(&mut entry, &mut file)?;
+    }
+    log::info("bundle", "embedded resources extracted");
+    Ok(())
+}
+
 fn copy_into(source: &Path, runtime: &Path) -> Result<()> {
     let name = source.file_name().context("无效文件名")?;
     let target = runtime.join(name);
@@ -2338,6 +2371,10 @@ pub fn run() -> i32 {
     if let Ok(paths) = &paths {
         log::init(&paths.state, "desktop");
         log::info("desktop", format_args!("startup version={VERSION}"));
+        // 单文件版：首次运行时释放内置的 modules / 皮肤 / 效果器
+        if let Err(error) = ensure_bundle(&paths.runtime) {
+            log::warn("bundle", format_args!("extract_failed {error}"));
+        }
     }
     let language = paths
         .as_ref()
