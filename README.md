@@ -6,9 +6,9 @@ NowSub！是一款 Windows 实时字幕工具。选好麦克风或音频通道�
 
 [官网下载 Windows 版](https://nowsub.magiconch.com/) · [版本更新](https://nowsub.magiconch.com/updates/) · [GitHub 项目](https://github.com/itorr/nowsub)
 
-## ⬇️ 下载（增强版）
+## ⬇️ 下载（测试版）
 
-本分支在官方 0.2.29 基础上增加了 GPU 加速、OCR 弹幕窗等功能。
+本分支是**测试版**，在官方 0.2.29 基础上试验性地增加了 GPU 加速、OCR 弹幕窗等功能。
 
 三种下载方式，**任选一种**即可（功能完全一样）：
 
@@ -26,7 +26,7 @@ NowSub！是一款 Windows 实时字幕工具。选好麦克风或音频通道�
 
 > 也可以直接到 [Releases](https://github.com/w17x1021/nowsub/releases) 页面下载。
 
-**增强内容**：语音识别 GPU 加速（CUDA）· 多档语音模型 · GPU 翻译引擎 · OCR 屏幕字幕识别 + 透明弹幕窗 · 双通道字幕布局
+**主要改动**：语音识别 GPU 加速（CUDA）· 多档语音模型 · GPU 翻译引擎 · OCR 屏幕字幕识别 + 透明弹幕窗 · 双通道字幕布局
 
 使用说明见 [NowSub-新功能说明.txt](release/NowSub-新功能说明.txt)。
 
