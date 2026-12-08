@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="NowSub！是一款本机实时字幕与多语种同屏翻译工具。">
+  <title>NowSub！实时字幕</title>
+  <link rel="icon" type="image/png" href="/nowsub-icon.png">
+  <link rel="preload" href="/skins/kn-maiyuan.subset.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/skins/fusion-pixel-12px.subset.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/skins/first-snow.webp" as="image" type="image/webp">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/home.css">
+  <script type="module" src="/home.mjs"></script>
+</head>
+<body class="home" data-skin="first-snow">
+  <main class="landing">
+    <section class="stage-section" data-stage data-skin="first-snow" aria-label="实时字幕样式演示">
+      <div class="stage-viewport" data-stage-viewport title="点击切换皮肤">
+        <div class="stage-slot" data-stage-slot>
+          <canvas data-raster aria-hidden="true"></canvas>
+          <canvas data-composite aria-hidden="true" hidden></canvas>
+        </div>
+        <div class="stage-slot" data-stage-slot hidden>
+          <canvas data-raster aria-hidden="true"></canvas>
+          <canvas data-composite aria-hidden="true" hidden></canvas>
+        </div>
+      </div>
+
+      <p class="stage-meta-line">
+        <button type="button" class="meta-item meta-skin" data-next-skin title="点击切换皮肤">
+          <i class="meta-swatch" aria-hidden="true"></i>
+          <span data-skin-name>初雪来信</span>
+        </button>
+        <button type="button" class="meta-item meta-lang" data-cycle-lang title="点击切换语言">
+          <span data-source-lang>中文</span>
+          <span aria-hidden="true"> · </span>
+          <span data-target-lang>日语</span>
+        </button>
+      </p>
+    </section>
+
+    <section class="hero-block">
+      <h1>实时字幕，随声音出现。</h1>
+      <p class="slogan-sub">本机实时语音识别与多语种同屏翻译，桌面与直播画面同步呈现。</p>
+
+      <div class="download-stack">
+        <a class="download-cta" href="https://pan.quark.cn/s/e40e5ab12d9c">夸克网盘下载</a>
+        <p class="version-line" data-version hidden></p>
+      </div>
+
+      <nav class="Utility-links" aria-label="相关链接">
+        <a data-download hidden>官方直链</a>
+        <a href="/updates/">更新记录</a>
+        <button type="button" data-open-dialog="feedback-dialog">反馈</button>
+        <button type="button" data-open-dialog="support-dialog">赞助</button>
+      </nav>
+    </section>
+  </main>
+
+  <dialog class="home-dialog" id="feedback-dialog" aria-labelledby="feedback-title">
+    <div class="dialog-head">
+      <h2 id="feedback-title">NowSub！反馈与交流</h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="关闭">×</button>
+    </div>
+    <div class="feedback-body">
+      <img src="/support/feedback-qq.webp" alt="NowSub！QQ 反馈群二维码" width="200" height="200" loading="lazy">
+      <p>QQ 反馈群 <strong>766901115</strong></p>
+      <div class="dialog-links">
+        <a class="btn-dialog-primary" href="https://qm.qq.com/q/av1Rf8ddoA">加入 QQ 群聊</a>
+        <a class="btn-dialog-ghost" href="https://github.com/itorr/nowsub/issues">GitHub Issues</a>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="home-dialog" id="support-dialog" aria-labelledby="support-title">
+    <div class="dialog-head">
+      <h2 id="support-title">赞助支持</h2>
+      <button type="button" class="dialog-close" data-close-dialog aria-label="关闭">×</button>
+    </div>
+    <p class="dialog-lead">谢谢你用 NowSub！如果它帮上了忙，欢迎扫码支持我继续做下去~</p>
+    <div class="qr-grid">
+      <figure>
+        <img src="/support/alipay.webp" alt="支付宝赞赏码" width="220" height="330" loading="lazy">
+        <figcaption>支付宝</figcaption>
+      </figure>
+      <figure>
+        <img src="/support/wechat-pay.webp" alt="微信赞赏码" width="220" height="330" loading="lazy">
+        <figcaption>微信支付</figcaption>
+      </figure>
+    </div>
+  </dialog>
+</body>
+</html>

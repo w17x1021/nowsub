@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "nowsub.first-snow",
+  "name": "初雪来信",
+  "version": "0.1.1",
+  "author": {
+    "name": "NowSub"
+  },
+  "link": "https://github.com/itorr/nowsub",
+  "preview": "cover.webp",
+  "background": "dialogue.webp",
+  "fontResource": "KNMaiyuan-Regular.woff2",
+  "fontFile": "https://cdn.jsdelivr.net/gh/maoken-fonts/KNMaiyuan@580b2bb873828122f7816f1c5c4caf2667cba62f/fonts/TTF/KNMaiyuan-Regular.ttf",
+  "style": {
+    "font": "KN Maiyuan",
+    "size": 64,
+    "outline": 0,
+    "shadow": 0,
+    "blur": 0,
+    "distance": 0,
+    "textColor": "#253959",
+    "outlineColor": "#253959",
+    "hue": 143
+  },
+  "backgroundFill": true,
+  "backgroundSlices": [0.21, 0.46, 0.24, 0.48],
+  "names": {
+    "en": "First Snow Letter",
+    "ja": "初雪の便り",
+    "zh-Hant": "初雪來信"
+  }
+}

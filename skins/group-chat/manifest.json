@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "id": "nowsub.group-chat",
+  "name": "群聊气泡",
+  "names": {
+    "ja": "チャット",
+    "en": "Group Chat",
+    "yue": "群聊氣泡",
+    "ko": "그룹 채팅"
+  },
+  "version": "0.1.0",
+  "author": {
+    "name": "NowSub"
+  },
+  "link": "https://github.com/itorr/nowsub",
+  "preview": "cover.png",
+  "background": "dialogue.png",
+  "backgroundFill": true,
+  "style": {
+    "font": "Microsoft YaHei",
+    "size": 48,
+    "outline": 0,
+    "shadow": 0,
+    "blur": 0,
+    "distance": 0,
+    "textColor": "#172b48",
+    "hue": 148
+  }
+}

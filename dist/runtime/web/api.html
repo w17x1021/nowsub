@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>实时字幕 API · NowSub！</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/api.mjs"></script>
+</head>
+<body data-view="docs">
+  <main class="docs">
+    <h1>实时字幕 API</h1>
+    <p>启动 NowSub！后，通过本机 WebSocket 接收字幕和样式。接口默认开启，监听回环地址，无需 Token。</p>
+    <p>当前 API 地址 <code id="endpoint">ws://127.0.0.1:45261/v1/captions</code></p>
+    <p><a id="source-link" href="/">打开对应的透明网页源</a></p>
+
+    <section aria-labelledby="receive-title">
+      <h2 id="receive-title">接收字幕</h2>
+      <p>连接后收到当前样式和仍在显示的字幕，随后接收推送。<code>data.at</code> 为 Unix 毫秒时间戳，<code>data.final</code> 表示识别是否定稿。有译文时，<code>data.translation</code> 包含译文和语种。</p>
+      <pre><code>{"type":"caption","channel":"speech","data":{"text":"你好","lang":"zh","final":true,
+  "at":1780000000000,"translation":{"text":"こんにちは","lang":"ja"}}}</code></pre>
+    </section>
+
+    <section aria-labelledby="style-title">
+      <h2 id="style-title">接收样式</h2>
+      <p>字号、描边、模糊和投影距离以像素为单位，<code>hold</code> 以秒为单位，<code>shadow</code> 为百分比。<code>font</code> 设为 <code>null</code> 时使用系统字体。</p>
+      <pre><code>{"type":"style","data":{"font":null,"size":50,"hold":4,"outline":8,"shadow":55,
+  "blur":5,"distance":3,"letterSpacing":1.1,"lineHeight":1.18,"textColor":"#ffffff","outlineColor":"#000000"}}</code></pre>
+    </section>
+
+    <section aria-labelledby="control-title">
+      <h2 id="control-title">本机控制</h2>
+      <p>本机程序可发送下列命令。官网网页源的 WebSocket 连接只能读取字幕和样式。</p>
+      <pre><code>{"type":"set_language","lang":"ja"}
+{"type":"get_inputs"}
+{"type":"set_input","id":"default"}
+{"type":"set_translation","enabled":true}
+{"type":"set_style","data":{"size":64,"textColor":"#ffffff"}}</code></pre>
+    </section>
+
+    <section aria-labelledby="obs-title">
+      <h2 id="obs-title">OBS 网页源</h2>
+      <p>在 NowSub！设置窗复制网页源地址并粘贴到 OBS 浏览器源。若浏览器要求访问本机网络，请在网页源的交互窗口授予权限。</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "nowsub.honey-pudding",
+  "name": "蜂蜜布丁",
+  "names": {
+    "ja": "蜂蜜プリン",
+    "en": "Honey Pudding",
+    "yue": "蜂蜜布甸",
+    "ko": "꿀 푸딩"
+  },
+  "version": "0.1.4",
+  "author": {
+    "name": "NowSub"
+  },
+  "link": "https://github.com/itorr/nowsub",
+  "preview": "cover.webp",
+  "background": "dialogue.webp",
+  "style": {
+    "font": "KaiTi",
+    "size": 64,
+    "outline": 0,
+    "shadow": 0,
+    "blur": 0,
+    "distance": 0,
+    "textColor": "#6c351b",
+    "outlineColor": "#fff0f1",
+    "hue": 25
+  },
+  "backgroundFill": true
+}

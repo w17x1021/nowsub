@@ -1,0 +1,63 @@
+.settings[data-welcome] {
+  grid-template: "content" minmax(0, 1fr) / minmax(0, 1fr);
+  background: #222329;
+}
+.settings[data-welcome] .settings-content {
+  display: grid;
+  grid-template-rows: minmax(min-content, 1fr);
+  padding-block: 14px;
+}
+.settings[data-welcome] .settings-nav,
+.settings[data-welcome] .settings-header h1,
+.settings[data-welcome] .settings-content > section:not(.first-run) { display: none; }
+.settings[data-welcome] .settings-header { display: contents; }
+.first-run { display: grid; place-items: center; }
+.welcome-stage {
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) 2.8em;
+  gap: clamp(5px, 1.5vh, 12px);
+  width: min(100%, 520px, max(288px, calc((100dvh - 100px) * 4 / 3)));
+  aspect-ratio: 4 / 3;
+  container-type: inline-size;
+  align-content: center;
+  text-align: center;
+}
+.settings .welcome-stage h1 { font-size: clamp(18px, 4.2vw, 24px); }
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.quick-grid button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  grid-template-rows: minmax(0, auto) auto auto;
+  gap: clamp(2px, 0.5vh, 5px);
+  min-width: 0;
+  min-height: 0;
+  padding: 2px 6px;
+  border: 0;
+  background: var(--tile);
+  color: #302b34;
+  font-weight: 650;
+  white-space: normal;
+}
+.quick-grid button:focus-visible { outline: 2px solid var(--icon); outline-offset: -4px; }
+[data-welcome-input="microphone"] { --tile: #e9dce6; --icon: #774760; border-radius: 24px 5px 5px 5px; }
+[data-welcome-input="system"] { --tile: #dae5ee; --icon: #3e6078; border-radius: 5px 24px 5px 5px; }
+[data-welcome-input="custom"] { --tile: #dceae2; --icon: #386651; border-radius: 5px 5px 5px 24px; }
+[data-welcome-input="fx"] { --tile: #efe4d3; --icon: #765536; border-radius: 5px 5px 24px 5px; }
+[data-welcome-input="fx"]:enabled { cursor: grab; }
+[data-welcome-input="fx"]:enabled:active { cursor: grabbing; }
+.quick-grid svg { width: clamp(18px, 8cqw, 42px); height: auto; color: var(--icon); }
+.quick-grid small { font-size: 12px; font-weight: 400; color: #544954; }
+.quick-status { margin: 0; color: var(--muted); }
+@media (max-width: 540px) {
+  .settings[data-welcome] .settings-content { padding-inline: 12px; }
+}
+@container (max-width: 360px) {
+  .quick-grid button { line-height: 1.1; }
+  .quick-grid svg { width: 18px; }
+}

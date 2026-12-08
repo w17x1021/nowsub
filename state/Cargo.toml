@@ -1,0 +1,10 @@
+[package]
+name = "nowsub-state"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[dependencies]
+fs2 = "0.4"
+serde_json = "1"
+time = "0.3"

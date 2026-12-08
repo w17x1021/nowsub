@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "id": "nowsub.sakura-story",
+  "name": "樱雨物语",
+  "version": "0.1.3",
+  "author": {
+    "name": "NowSub"
+  },
+  "link": "https://github.com/itorr/nowsub",
+  "preview": "cover.webp",
+  "background": "dialogue.webp",
+  "fontResource": "KNMaiyuan-Regular.woff2",
+  "fontFile": "https://cdn.jsdelivr.net/gh/maoken-fonts/KNMaiyuan@580b2bb873828122f7816f1c5c4caf2667cba62f/fonts/TTF/KNMaiyuan-Regular.ttf",
+  "style": {
+    "font": "KN Maiyuan",
+    "size": 64,
+    "outline": 0,
+    "shadow": 0,
+    "blur": 0,
+    "distance": 0,
+    "textColor": "#662847",
+    "outlineColor": "#662847",
+    "hue": 240
+  },
+  "backgroundFill": false,
+  "backgroundScale": 2,
+  "backgroundSlices": [0.25, 0, 0.15, 0],
+  "names": {
+    "en": "Sakura Story",
+    "ja": "桜雨物語",
+    "zh-Hant": "櫻雨物語"
+  }
+}

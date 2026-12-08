@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "nowsub.strawberry-milk",
+  "name": "草莓奶油",
+  "names": {
+    "ja": "苺クリーム",
+    "en": "Strawberry Cream",
+    "yue": "士多啤梨忌廉",
+    "ko": "딸기 크림"
+  },
+  "version": "0.1.6",
+  "author": {
+    "name": "NowSub"
+  },
+  "link": "https://github.com/itorr/nowsub",
+  "preview": "cover.webp",
+  "background": "dialogue.webp",
+  "backgroundScale": 2,
+  "fontResource": "KNMaiyuan-Regular.woff2",
+  "fontFile": "https://cdn.jsdelivr.net/gh/maoken-fonts/KNMaiyuan@580b2bb873828122f7816f1c5c4caf2667cba62f/fonts/TTF/KNMaiyuan-Regular.ttf",
+  "style": {
+    "font": "KN Maiyuan",
+    "size": 64,
+    "outline": 0,
+    "shadow": 0,
+    "blur": 0,
+    "distance": 0,
+    "textColor": "#69283d",
+    "outlineColor": "#fff0f1",
+    "hue": 246
+  }
+}

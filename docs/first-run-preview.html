@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NowSub！首次启动预览</title>
+  <link rel="stylesheet" href="../web/style.css">
+  <link rel="stylesheet" href="../web/first-run.css">
+</head>
+<body data-view="settings">
+  <main class="settings" data-welcome>
+    <div class="settings-content">
+      <section class="first-run" id="welcome" aria-labelledby="welcome-title">
+        <div class="welcome-stage">
+          <h1 id="welcome-title" tabindex="-1" data-i18n="welcomeTitle">欢迎启动 NowSub！</h1>
+          <h2 id="quick-heading" data-i18n="welcomeScene">选择字幕使用场景</h2>
+          <div class="quick-grid" role="group" aria-labelledby="quick-heading">
+            <button type="button" data-welcome-input="microphone">
+              <svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+                <rect x="23" y="9" width="18" height="31" rx="9" fill="currentColor" fill-opacity=".19" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M18 31a14 14 0 0 0 28 0M32 45v8m-8 0h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                <circle cx="29" cy="23" r="1.4" fill="currentColor"/><circle cx="35" cy="23" r="1.4" fill="currentColor"/>
+                <path d="M30 27q2 3 4 0M50 12v8m-4-4h8M11 21l2 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              </svg>
+              <span data-i18n="welcomeMic">给麦克风</span>
+              <small data-i18n="welcomeMicDetail">识别你说的话</small>
+            </button>
+            <button type="button" data-welcome-input="system">
+              <svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+                <rect x="8" y="11" width="43" height="33" rx="8" fill="currentColor" fill-opacity=".17" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M29 44v7m-9 0h18M17 25h6l8-6v18l-8-6h-6z" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M36 24q5 4 0 8m5-11q8 7 0 14M57 8v8m-4-4h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+              <span data-i18n="welcomeSystem">给系统声音</span>
+              <small data-i18n="welcomeSystemDetail">识别电脑播放的声音</small>
+            </button>
+            <button type="button" data-welcome-input="custom">
+              <svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+                <path d="M15 15h34M15 30h34M15 45h34" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                <rect x="21" y="10" width="11" height="10" rx="4" fill="#bed8c9" stroke="currentColor" stroke-width="2.3"/>
+                <rect x="35" y="25" width="11" height="10" rx="4" fill="#bed8c9" stroke="currentColor" stroke-width="2.3"/>
+                <rect x="24" y="40" width="11" height="10" rx="4" fill="#bed8c9" stroke="currentColor" stroke-width="2.3"/>
+                <path d="M54 42v8m-4-4h8M9 8v6m-3-3h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <span data-i18n="welcomeCustom">自定义输入</span>
+              <small data-i18n="welcomeCustomDetail">在设置里选择音源</small>
+            </button>
+            <button type="button" data-welcome-input="fx" aria-describedby="quick-status">
+              <svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+                <path d="M25 19V11m14 8V11M32 40v4a7 7 0 0 1-7 7h-5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M20 20h24v8a12 12 0 0 1-24 0z" fill="currentColor" fill-opacity=".19" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+                <circle cx="28" cy="27" r="1.25" fill="currentColor"/><circle cx="36" cy="27" r="1.25" fill="currentColor"/>
+                <path d="M29 31q3 4 6 0M52 17v10m-5-5h10M13 30l-4-3m5 10-4 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+              </svg>
+              <span data-i18n="welcomeFx">声核效果器</span>
+              <small data-i18n="welcomeFxDetail">拖到声核通道取音</small>
+            </button>
+          </div>
+          <p class="quick-status" id="quick-status" role="status" data-i18n="welcomeHint">开始识别后，字幕会显示在屏幕上。</p>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

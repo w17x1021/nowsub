@@ -1,0 +1,14 @@
+[package]
+name = "nowsub-input-aud-io"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nowsub-module-api = { path = "../../input-api" }
+
+[build-dependencies]
+cc = "1"

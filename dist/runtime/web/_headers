@@ -1,0 +1,6 @@
+/*
+  Cache-Control: no-cache
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self' https:; connect-src 'self' ws://127.0.0.1:*; base-uri 'none'; form-action 'none'
+  Permissions-Policy: local-network=(self), loopback-network=(self)
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff

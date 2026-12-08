@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "id": "nowsub.starrail-protocol",
+  "name": "星轨协议",
+  "names": {
+    "ja": "星軌協定",
+    "en": "Starrail Protocol",
+    "yue": "星軌協議",
+    "ko": "별길 협약"
+  },
+  "version": "0.1.1",
+  "author": {
+    "name": "NowSub"
+  },
+  "link": "https://github.com/itorr/nowsub",
+  "preview": "cover.webp",
+  "background": "dialogue.webp",
+  "fontResource": "KNMaiyuan-Regular.woff2",
+  "fontFile": "https://cdn.jsdelivr.net/gh/maoken-fonts/KNMaiyuan@580b2bb873828122f7816f1c5c4caf2667cba62f/fonts/TTF/KNMaiyuan-Regular.ttf",
+  "style": {
+    "font": "KN Maiyuan",
+    "size": 64,
+    "outline": 0,
+    "shadow": 0,
+    "blur": 0,
+    "distance": 0,
+    "textColor": "#e7f3ff",
+    "outlineColor": "#151532",
+    "hue": 146
+  },
+  "backgroundFill": true
+}

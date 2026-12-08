@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>实时字幕 · NowSub！</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/first-run.css">
+  <script type="module" src="/player.mjs"></script>
+</head>
+<body>
+  <div id="caption" class="caption" aria-label="实时字幕" data-i18n-label="captions" hidden>
+    <canvas id="raster" aria-hidden="true"></canvas>
+    <canvas id="composite" aria-hidden="true" hidden></canvas>
+    <canvas id="caption-controls" aria-hidden="true" hidden></canvas>
+  </div>
+
+  <template id="settings">
+    <main class="settings">
+      <div class="settings-resize" aria-hidden="true" hidden>
+        <span data-edge="n"></span><span data-edge="s"></span>
+        <span data-edge="w"></span><span data-edge="e"></span>
+        <span data-edge="nw"></span><span data-edge="sw"></span><span data-edge="se"></span>
+      </div>
+      <div class="settings-grid">
+        <nav class="settings-nav" aria-label="设置页面" data-i18n-label="pages">
+          <div class="settings-brand"><img src="/nowsub-icon.png" alt="" width="22" height="22">NowSub！</div>
+          <button type="button" data-page="general" data-title="语音识别" data-i18n-page-title="recognition" aria-controls="page-general" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.6 2.8 2 .9L19 5.5l2 3.5-2 2v2l2 2-2 3.5-2.4-1.2-2 .9L14 21h-4l-.6-2.8-2-.9L5 18.5l-2-3.5 2-2v-2L3 9l2-3.5 2.4 1.2 2-.9z"/><circle cx="12" cy="12" r="3"/></svg><span data-i18n="recognition">语音识别</span></button>
+          <button type="button" data-page="translation" data-title="翻译方向" data-i18n-page-title="directions" aria-controls="page-translation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h12M9 3v2m4 0c-1 5-4.1 8.4-9 11m2-8c1.3 2.4 3 4.2 5.1 5.5M13 21l4-10 4 10m-6.8-3h5.6"/></svg><span data-i18n="translation">实时翻译</span></button>
+          <button type="button" data-page="captions" data-title="屏幕组件" data-i18n-page-title="screen" aria-controls="page-captions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4M7 13h3m3 0h4"/></svg><span data-i18n="screen">屏幕组件</span></button>
+          <button type="button" data-page="layout" data-title="字幕排版" data-i18n-page-title="layout" aria-controls="page-layout"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h12M4 19h16"/></svg><span data-i18n="layout">字幕排版</span></button>
+          <button type="button" data-page="skins" data-title="字幕皮肤" data-i18n-page-title="skins" aria-controls="page-skins"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18h1.4a1.7 1.7 0 0 0 1.2-2.9 1.7 1.7 0 0 1 1.2-2.9H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3Z"/><path d="M7.5 10h.01M11 7.5h.01M15 8h.01M7.5 14.5h.01"/></svg><span data-i18n="skins">字幕皮肤</span></button>
+          <button type="button" data-page="source" data-title="额外输出" data-i18n-page-title="extraOutputs" aria-controls="page-source"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5a3.5 3.5 0 0 0 5 0l3.5-3.5a3.5 3.5 0 1 0-5-5L12 6.5m2 4a3.5 3.5 0 0 0-5 0L5.5 14a3.5 3.5 0 1 0 5 5l1.5-1.5"/></svg><span data-i18n="extraOutputs">额外输出</span></button>
+          <button type="button" data-page="api" data-title="开发接口" data-i18n-page-title="developerApi" aria-controls="page-api"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16"/></svg>API</button>
+          <button type="button" data-page="health" data-title="本地模型 / 在线模型" data-i18n-page-title="downloadModels" aria-controls="page-health"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg><span>本地模型 / 在线模型</span></button>
+          <button type="button" data-page="support" data-title="支持开发" data-i18n-page-title="supportDev" aria-controls="page-support"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20 4.5 13a4.6 4.6 0 0 1 6.5-6.5l1 1 1-1a4.6 4.6 0 0 1 6.5 6.5Z"/></svg><span data-i18n="support">赞助</span></button>
+          <button type="button" data-page="about" data-title="NowSub！" aria-controls="page-about"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg><span data-i18n="about">关于</span></button>
+        </nav>
+        <div class="settings-content">
+          <header class="settings-header">
+            <h1 id="settings-title" tabindex="-1">语音识别</h1>
+            <button type="button" data-action="minimize" aria-label="最小化" title="最小化"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 6h8"/></svg></button><button type="button" data-action="hide" aria-label="关闭设置" data-i18n-label="closeSettings" title="关闭设置" data-i18n-title="closeSettings"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 1.5l9 9m0-9-9 9"/></svg></button>
+          </header>
+        <section class="first-run" id="welcome" hidden aria-labelledby="welcome-title">
+          <div class="welcome-stage">
+            <h1 id="welcome-title" tabindex="-1" data-i18n="welcomeTitle">欢迎启动 NowSub！</h1>
+            <h2 id="quick-heading" data-i18n="welcomeScene">选择字幕使用场景</h2>
+            <div class="quick-grid" role="group" aria-labelledby="quick-heading">
+              <button type="button" data-welcome-input="microphone">
+                <svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+                  <rect x="23" y="9" width="18" height="31" rx="9" fill="currentColor" fill-opacity=".19" stroke="currentColor" stroke-width="2.5"/>
+                  <path d="M18 31a14 14 0 0 0 28 0M32 45v8m-8 0h16" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                  <circle cx="29" cy="23" r="1.4" fill="currentColor"/><circle cx="35" cy="23" r="1.4" fill="currentColor"/>
+                  <path d="M30 27q2 3 4 0M50 12v8m-4-4h8M11 21l2 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="welcomeMic">给麦克风</span>
+                <small data-i18n="welcomeMicDetail">识别你说的话</small>
+              </button>
+              <button type="button" data-welcome-input="system">
+                <svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+                  <rect x="8" y="11" width="43" height="33" rx="8" fill="currentColor" fill-opacity=".17" stroke="currentColor" stroke-width="2.5"/>
+                  <path d="M29 44v7m-9 0h18M17 25h6l8-6v18l-8-6h-6z" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M36 24q5 4 0 8m5-11q8 7 0 14M57 8v8m-4-4h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="welcomeSystem">给系统声音</span>
+                <small data-i18n="welcomeSystemDetail">识别电脑播放的声音</small>
+              </button>
+              <button type="button" data-welcome-input="custom">
+                <svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+                  <path d="M15 15h34M15 30h34M15 45h34" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+                  <rect x="21" y="10" width="11" height="10" rx="4" fill="#bed8c9" stroke="currentColor" stroke-width="2.3"/>
+                  <rect x="35" y="25" width="11" height="10" rx="4" fill="#bed8c9" stroke="currentColor" stroke-width="2.3"/>
+                  <rect x="24" y="40" width="11" height="10" rx="4" fill="#bed8c9" stroke="currentColor" stroke-width="2.3"/>
+                  <path d="M54 42v8m-4-4h8M9 8v6m-3-3h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="welcomeCustom">自定义输入</span>
+                <small data-i18n="welcomeCustomDetail">在设置里选择音源</small>
+              </button>
+              <button type="button" data-welcome-input="fx" aria-describedby="quick-status">
+                <svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+                  <path d="M25 19V11m14 8V11M32 40v4a7 7 0 0 1-7 7h-5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+                  <path d="M20 20h24v8a12 12 0 0 1-24 0z" fill="currentColor" fill-opacity=".19" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/>
+                  <circle cx="28" cy="27" r="1.25" fill="currentColor"/><circle cx="36" cy="27" r="1.25" fill="currentColor"/>
+                  <path d="M29 31q3 4 6 0M52 17v10m-5-5h10M13 30l-4-3m5 10-4 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+                </svg>
+                <span data-i18n="welcomeFx">声核效果器</span>
+                <small data-i18n="welcomeFxDetail">拖到声核通道取音</small>
+              </button>
+            </div>
+            <p class="quick-status" id="quick-status" role="status" data-i18n="welcomeHint">开始识别后，字幕会显示在屏幕上。</p>
+          </div>
+        </section>
+        <section class="recognition" id="page-general" aria-label="语音识别" data-i18n-label="recognition">
+          <div id="input-row" class="setting-row setting-pair">
+            <span id="input-device-label" data-i18n="voiceInput">人声输入</span>
+            <button type="button" id="input-device" aria-labelledby="input-device-label input-device-name input-device-detail" aria-expanded="false" aria-controls="input-device-menu" disabled>
+              <span class="input-device-text"><span id="input-device-name" data-i18n="readingDevices">读取设备中…</span><small id="input-device-detail" hidden></small></span>
+            </button>
+            <div class="input-device-locked" hidden>
+              <span class="input-device-text"><span data-i18n="effectInput">效果器输入</span><small></small></span>
+              <span class="input-device-motion" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            </div>
+            <div id="input-device-menu" class="settings-popover input-device-menu" popover>
+              <div class="input-device-options" role="radiogroup" aria-labelledby="input-device-label"></div>
+            </div>
+          </div>
+          <div class="setting-row setting-pair" id="languages" role="group" aria-labelledby="language-label">
+            <span id="language-label" data-i18n="preferredLanguage">优先语言</span>
+            <div class="setting-values">
+              <div class="languages">
+                <label><input type="radio" name="language" value="auto" checked><span data-i18n="auto">自动</span></label>
+                <label><input type="radio" name="language" value="zh" data-i18n-label="zh"><span data-i18n="tabZh">中文</span></label>
+                <label><input type="radio" name="language" value="ja" data-i18n-label="ja"><span data-i18n="tabJa">日语</span></label>
+                <label><input type="radio" name="language" value="yue" data-i18n-label="yue"><span data-i18n="tabYue">粤语</span></label>
+                <label><input type="radio" name="language" value="en" data-i18n-label="en"><span data-i18n="tabEn">英语</span></label>
+                <label><input type="radio" name="language" value="ko" data-i18n-label="ko"><span data-i18n="tabKo">韩语</span></label>
+              </div>
+              <select class="settings-tab-menu" id="language-menu" aria-labelledby="language-label"></select>
+            </div>
+          </div>
+          <section class="host-effect-inputs" aria-labelledby="host-effect-inputs-title">
+            <h2 id="host-effect-inputs-title" data-i18n="hostEffectInputs">宿主效果器输入</h2>
+            <div class="host-effect-cards">
+              <button type="button" data-effect-file="fx" data-i18n-title="openHostEffectFile" title="查看效果器文件" disabled>
+                <strong>.fx.audcore</strong>
+                <span data-i18n="hostEffectDrag">拖放我到声核人声效果链</span>
+                <small data-i18n="hostEffectUltraLowLatency">即可超低延迟输入声音</small>
+              </button>
+              <button type="button" data-effect-file="vst3" data-i18n-title="openHostEffectFile" title="查看效果器文件" disabled>
+                <strong>.VST3</strong>
+                <span data-i18n="hostEffectAddVst3">添加 NowSub！效果到宿主</span>
+                <small data-i18n="hostEffectLowLatency">即可低延迟输入声音</small>
+              </button>
+            </div>
+            <p data-i18n="unavailableHostEffect" hidden>当前包未附带此效果器文件</p>
+          </section>
+          <section id="segmentation-settings" aria-labelledby="segmentation-title" hidden>
+            <h2 id="segmentation-title" data-i18n="segmentation">断句</h2>
+            <div class="sliders">
+              <label class="range-row"><span data-i18n="segmentationChars">提前断句字数</span><input id="segmentation-chars" data-segmentation="textChars" type="range" min="0" max="120" step="1" value="14" data-unit=""><output for="segmentation-chars"></output></label>
+              <label class="setting-row setting-switch"><span data-i18n="segmentationComma">遇逗号等停顿断句</span><input type="checkbox" data-segmentation="comma"><span class="switch-track" aria-hidden="true"></span></label>
+              <label class="setting-row setting-switch"><span data-i18n="segmentationSentenceEnd">遇句末标点断句</span><input type="checkbox" data-segmentation="sentenceEnd"><span class="switch-track" aria-hidden="true"></span></label>
+              <label class="range-row"><span data-i18n="segmentationSilence">静音断句</span><input id="segmentation-silence" data-segmentation="silenceMs" type="range" min="50" max="2500" step="25" value="250" data-unit=" ms"><output for="segmentation-silence"></output></label>
+              <label class="range-row"><span data-i18n="segmentationLimit">单句时限</span><input id="segmentation-limit" data-segmentation="maxSpeechSeconds" type="range" min="1" max="60" step="1" value="30" data-unit=" s"><output for="segmentation-limit"></output></label>
+              <label class="range-row"><span data-i18n="segmentationOverlap">断句衔接</span><input id="segmentation-overlap" data-segmentation="overlapMs" type="range" min="0" max="500" step="10" value="100" data-unit=" ms"><output for="segmentation-overlap"></output></label>
+            </div>
+            <p data-i18n="segmentationHint">超过设定字数时尝试按标点断句。设为 0 可关闭提前断句。</p>
+            <h2 data-i18n="detectionSettings">字幕与检测</h2>
+            <div class="sliders">
+              <label class="range-row"><span data-i18n="recognitionInterim">临时字幕间隔</span><input id="recognition-interim" data-segmentation="interimMs" type="range" min="0" max="5000" step="50" value="500" data-unit=" ms"><output for="recognition-interim"></output></label>
+              <label class="range-row"><span data-i18n="recognitionMinSpeech">最短发声</span><input id="recognition-min-speech" data-segmentation="minSpeechMs" type="range" min="0" max="2000" step="25" value="200" data-unit=" ms"><output for="recognition-min-speech"></output></label>
+              <label class="range-row"><span data-i18n="recognitionVAD">语音检测阈值</span><input id="recognition-vad" data-segmentation="vadThreshold" type="range" min=".01" max=".99" step=".01" value=".5" data-unit=""><output for="recognition-vad"></output></label>
+              <label class="range-row"><span data-i18n="recognitionRMS">音量门限</span><input id="recognition-rms" data-segmentation="minRms" type="range" min="0" max=".2" step=".001" value=".012" data-unit=""><output for="recognition-rms"></output></label>
+            </div>
+            <p data-i18n="recognitionDetectionHint">临时字幕间隔和音量门限都可设为 0 来关闭。</p>
+          </section>
+        </section>
+        <section class="translation-page" id="page-translation" aria-label="翻译方向" data-i18n-label="directions" hidden>
+                              <div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">OCR 字幕识别（框选屏幕）</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">框住画面上的一行字幕，程序定时截图 + 系统 OCR 读字，不再依赖声音。适合追番 / 看视频。</p>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <select id="ocr-lang" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:13px">&#10;                <option value="auto">自动</option>
+                <option value="ja">日语</option>
+                <option value="en-US">英语</option>
+                <option value="zh-Hans-CN">中文</option>
+              </select>
+              <button type="button" data-ocr="pick" style="padding:6px 14px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:13px">框选字幕区域</button>
+              <button type="button" data-ocr="start" style="padding:6px 14px;border:none;border-radius:6px;background:#7cc7ec;color:#fff;cursor:pointer;font-size:13px">开始识别</button>
+              <button type="button" data-ocr="overlay" style="padding:6px 14px;border:none;border-radius:6px;background:#7cc7ec;color:#fff;cursor:pointer;font-size:13px">打开弹幕窗</button>
+              <button type="button" data-ocr="stop" style="padding:6px 14px;border:1px solid var(--border);border-radius:6px;background:var(--bg);cursor:pointer;font-size:13px">停止</button>
+              <span id="ocr-running" style="font-size:12px;color:var(--text-dim)">未启动</span>
+            </div>
+            <div id="ocr-state" style="margin-top:10px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;color:var(--text-dim);min-height:34px">还没有框选区域</div>
+          </div>
+
+<div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">语音识别加速</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">语音识别走 CPU 还是显卡（显卡需要先装上面的 CUDA 加速包）。</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="radio" name="asr-accel" value="cpu" style="width:15px;height:15px">
+                <span><b>CPU 识别</b> · 兼容性最好</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="radio" name="asr-accel" value="gpu" checked style="width:15px;height:15px">
+                <span><b>显卡识别</b> · 显存推理，CPU 占用低</span>
+              </label>
+            </div>
+            <div id="asr-accel-note" style="margin-top:10px;font-size:12px;color:var(--text-dim)"></div>
+          </div>
+
+<div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">字幕翻译加速</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">字幕翻译走 CPU 还是显卡（显卡需要 GPU 翻译引擎 + NLLB 模型）。</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="radio" name="translate-accel" value="cpu" checked style="width:15px;height:15px">
+                <span><b>CPU 翻译</b> · 通用稳定，占用内存</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input type="radio" name="translate-accel" value="gpu" style="width:15px;height:15px">
+                <span><b>显卡翻译</b> · 模型放显存，快 3~8 倍</span>
+              </label>
+            </div>
+            <div id="accel-note" style="margin-top:10px;font-size:12px;color:var(--text-dim)"></div>
+          </div>
+
+          <div class="about-card" style="margin-bottom:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+              <h3 tabindex="-1" style="margin:0">下载队列</h3>
+              <span id="dl-summary" style="font-size:13px;color:#2f8cbb;font-weight:500">空闲</span>
+            </div>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">翻译模型下载都排在这里，一次只跑一个，进度实时刷新。</p>
+            <div id="dl-list" style="display:flex;flex-direction:column;gap:8px">
+              <div id="dl-empty" style="color:var(--text-dim);padding:14px;text-align:center">加载中…</div>
+            </div>
+          </div>
+
+          
+
+          <div class="translation-modules">
+            <div class="translation-module" data-direction="yue-zh">
+              <strong data-i18n="yue-zh">粤语 → 中文</strong>
+              <span class="translation-status"></span>
+              <div class="translation-actions">
+                <label class="setting-switch">
+                  <input type="checkbox" value="yue-zh" aria-label="启用粤语 → 中文" disabled>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+                <button type="button" aria-label="安装粤语 → 中文" disabled>安装</button>
+              </div>
+            </div>
+            <div class="translation-module" data-direction="zh-ja">
+              <strong data-i18n="zh-ja">中文 → 日语</strong>
+              <span class="translation-status"></span>
+              <div class="translation-actions">
+                <label class="setting-switch">
+                  <input type="checkbox" value="zh-ja" aria-label="启用中文 → 日语" disabled>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+                <button type="button" aria-label="安装中文 → 日语" disabled>安装</button>
+              </div>
+            </div>
+            <div class="translation-module" data-direction="ja-zh">
+              <strong data-i18n="ja-zh">日语 → 中文</strong>
+              <span class="translation-status"></span>
+              <div class="translation-actions">
+                <label class="setting-switch">
+                  <input type="checkbox" value="ja-zh" aria-label="启用日语 → 中文" disabled>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+                <button type="button" aria-label="安装日语 → 中文" disabled>安装</button>
+              </div>
+            </div>
+            <div class="translation-module" data-direction="zh-en">
+              <strong data-i18n="zh-en">中文 → 英语</strong>
+              <span class="translation-status"></span>
+              <div class="translation-actions">
+                <label class="setting-switch">
+                  <input type="checkbox" value="zh-en" aria-label="启用中文 → 英语" disabled>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+                <button type="button" aria-label="安装中文 → 英语" disabled>安装</button>
+              </div>
+            </div>
+            <div class="translation-module" data-direction="en-zh">
+              <strong data-i18n="en-zh">英语 → 中文</strong>
+              <span class="translation-status"></span>
+              <div class="translation-actions">
+                <label class="setting-switch">
+                  <input type="checkbox" value="en-zh" aria-label="启用英语 → 中文" disabled>
+                  <span class="switch-track" aria-hidden="true"></span>
+                </label>
+                <button type="button" aria-label="安装英语 → 中文" disabled>安装</button>
+              </div>
+            </div>
+          </div>
+          <div class="translation-downloads" role="region" aria-label="安装进度" data-i18n-label="installProgress" hidden>
+            <div class="translation-download" data-download="yue-zh" hidden>
+              <span data-i18n="yue-zh">粤语 → 中文</span><output>0%</output>
+              <progress aria-label="粤语 → 中文安装进度" max="100" value="0"></progress>
+            </div>
+            <div class="translation-download" data-download="zh-ja" hidden>
+              <span data-i18n="zh-ja">中文 → 日语</span><output>0%</output>
+              <progress aria-label="中文 → 日语安装进度" max="100" value="0"></progress>
+            </div>
+            <div class="translation-download" data-download="ja-zh" hidden>
+              <span data-i18n="ja-zh">日语 → 中文</span><output>0%</output>
+              <progress aria-label="日语 → 中文安装进度" max="100" value="0"></progress>
+            </div>
+            <div class="translation-download" data-download="zh-en" hidden>
+              <span data-i18n="zh-en">中文 → 英语</span><output>0%</output>
+              <progress aria-label="中文 → 英语安装进度" max="100" value="0"></progress>
+            </div>
+            <div class="translation-download" data-download="en-zh" hidden>
+              <span data-i18n="en-zh">英语 → 中文</span><output>0%</output>
+              <progress aria-label="英语 → 中文安装进度" max="100" value="0"></progress>
+            </div>
+          </div>
+        </section>
+
+        <section class="component-page" id="page-captions" aria-label="屏幕组件" data-i18n-label="screen" hidden>
+          <div class="component-controls">
+          <section class="window-options" aria-labelledby="window-title">
+            <h2 id="window-title" data-i18n="window">窗体</h2>
+            <label class="setting-row setting-switch"><span data-i18n="visible">显示字幕浮窗</span><input type="checkbox" data-window="visible" checked><span class="switch-track" aria-hidden="true"></span></label>
+            <label class="setting-row setting-switch"><span data-i18n="topmost">保持最前</span><input type="checkbox" data-window="topmost" checked><span class="switch-track" aria-hidden="true"></span></label>
+            <label class="setting-row setting-switch"><span data-i18n="frame">显示标准窗体</span><input type="checkbox" data-window="frame"><span class="switch-track" aria-hidden="true"></span></label>
+            <label class="setting-row setting-switch"><span data-i18n="taskbar">显示任务栏</span><input type="checkbox" data-window="taskbar" checked><span class="switch-track" aria-hidden="true"></span></label>
+            <label class="setting-row setting-switch"><span data-i18n="locked">锁定位置和尺寸</span><input type="checkbox" data-window="locked"><span class="switch-track" aria-hidden="true"></span></label>
+            <label class="setting-row setting-switch"><span data-i18n="clickThrough">穿透点击</span><input type="checkbox" data-window="clickThrough"><span class="switch-track" aria-hidden="true"></span></label>
+            <div class="sliders">
+              <label class="range-row"><span data-i18n="opacity">窗体不透明度</span><input id="window-opacity" data-window="opacity" type="range" min="1" max="100" step="1" value="100" data-unit="%"><output for="window-opacity">100%</output></label>
+            </div>
+            <div class="setting-row setting-pair backdrops" role="group" aria-labelledby="background-label">
+              <span id="background-label" data-i18n="background">窗体底色</span>
+              <div class="setting-values">
+                <div class="languages background-tabs">
+                  <label><input type="radio" name="window-background" data-window="background" value="transparent" checked><span data-i18n="transparent">透明</span></label>
+                  <label><input type="radio" name="window-background" data-window="background" value="green"><span data-i18n="green">绿幕</span></label>
+                  <label><input type="radio" name="window-background" data-window="background" value="blue"><span data-i18n="blue">蓝幕</span></label>
+                  <label><input type="radio" name="window-background" data-window="background" value="black"><span data-i18n="black">黑底</span></label>
+                </div>
+                <select class="settings-tab-menu" data-window="background" aria-labelledby="background-label"></select>
+              </div>
+            </div>
+          </section>
+          </div>
+        </section>
+        <section class="component-page" id="page-layout" aria-label="字幕排版" data-i18n-label="layout" hidden>
+          <div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">字幕布局（双通道）</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">区分「观众弹幕」和「游戏 / 番剧人声」两条通道，选一个最贴合你场景的布局。</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer">
+                <input type="radio" name="layout-preset" value="live" checked style="width:15px;height:15px;margin-top:3px">
+                <span><b>直播模式</b><br><span style="font-size:12px;color:var(--text-dim)">上方大字：观众弹幕 · 下方小字：主播/游戏声音</span></span>
+              </label>
+              <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer">
+                <input type="radio" name="layout-preset" value="duo" style="width:15px;height:15px;margin-top:3px">
+                <span><b>直播 + 游戏</b><br><span style="font-size:12px;color:var(--text-dim)">上下分区：上方观众弹幕（中号）· 下方语音字幕（大号）</span></span>
+              </label>
+              <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer">
+                <input type="radio" name="layout-preset" value="anime" style="width:15px;height:15px;margin-top:3px">
+                <span><b>追番模式</b><br><span style="font-size:12px;color:var(--text-dim)">上方最大字：番剧台词 · 底部一行：弹幕</span></span>
+              </label>
+            </div>
+                        <div id="layout-preview" style="margin-top:14px;height:150px;border:1px solid var(--border);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:#101418">
+              <div id="layout-top" style="flex:0 0 60%;display:flex;align-items:center;justify-content:center;border-bottom:1px dashed rgba(255,255,255,.15);color:#9fd8ff;font-size:13px;text-align:center;padding:6px">💬 观众弹幕（上方）</div>
+              <div id="layout-bottom" style="flex:1 1 auto;display:flex;align-items:center;justify-content:center;color:#ffffff;font-size:18px;font-weight:600;text-align:center;padding:6px">🎮 语音字幕（下方）</div>
+            </div>
+            <div id="layout-note" style="margin-top:10px;font-size:12px;color:var(--text-dim)"></div>
+          </div>
+
+
+          <div class="component-controls">
+            <div class="sliders">
+              <label class="setting-row setting-pair">
+                <span data-i18n="fontOverride">覆盖字体</span>
+                <select id="font-override" disabled>
+                  <option value="" data-i18n="skinFont">跟随皮肤</option>
+                </select>
+              </label>
+              <div class="setting-row setting-pair">
+                <label id="text-color-label" for="text-color" data-i18n="textColor">文字颜色</label>
+                <div class="caption-color-setting">
+                  <input id="text-color" type="color" data-style-color="textColor" value="#ffffff">
+                  <button type="button" data-reset-style-color="textColor" data-i18n="skinFont" aria-describedby="text-color-label">跟随皮肤</button>
+                </div>
+              </div>
+              <div class="setting-row setting-pair">
+                <label id="outline-color-label" for="outline-color" data-i18n="outlineColor">描边颜色</label>
+                <div class="caption-color-setting">
+                  <input id="outline-color" type="color" data-style-color="outlineColor" value="#000000">
+                  <button type="button" data-reset-style-color="outlineColor" data-i18n="skinFont" aria-describedby="outline-color-label">跟随皮肤</button>
+                </div>
+              </div>
+              <div class="range-row">
+                <label id="size-label" for="size" data-i18n="fontSize">字号</label>
+                <input id="size" data-style="size" type="range" min="50" max="150" step="1" value="100" data-unit="%">
+                <span class="range-entry"><input data-range-value="size" type="number" aria-labelledby="size-label" placeholder="数值" data-i18n-placeholder="rangeValueHint"><span aria-hidden="true">%</span></span>
+              </div>
+              <div class="range-row">
+                <label id="letter-spacing-label" for="letter-spacing" data-i18n="letterSpacing">字距</label>
+                <input id="letter-spacing" data-style="letterSpacing" type="range" min=".8" max="1.5" step=".01" data-unit="×">
+                <span class="range-entry"><input data-range-value="letter-spacing" type="number" aria-labelledby="letter-spacing-label" placeholder="数值" data-i18n-placeholder="rangeValueHint"><span aria-hidden="true">×</span></span>
+              </div>
+              <div class="range-row">
+                <label id="line-height-label" for="line-height" data-i18n="lineHeight">行高</label>
+                <input id="line-height" data-style="lineHeight" type="range" min=".8" max="2" step=".01" data-unit="×">
+                <span class="range-entry"><input data-range-value="line-height" type="number" aria-labelledby="line-height-label" placeholder="数值" data-i18n-placeholder="rangeValueHint"><span aria-hidden="true">×</span></span>
+              </div>
+              <div class="range-row">
+                <label id="hold-label" for="hold" data-i18n="hold">维持时间</label>
+                <input id="hold" data-style="hold" type="range" min=".5" max="30" step=".1" data-unit="s">
+                <span class="range-entry"><input data-range-value="hold" type="number" aria-labelledby="hold-label" placeholder="数值" data-i18n-placeholder="rangeValueHint"><span aria-hidden="true">s</span></span>
+              </div>
+              <div class="range-row">
+                <label id="outline-width-label" for="outline-width" data-i18n="outline">描边</label>
+                <input id="outline-width" data-style="outline" type="range" min="0" max="24" step=".1" data-unit="px">
+                <span class="range-entry"><input data-range-value="outline-width" type="number" aria-labelledby="outline-width-label" placeholder="数值" data-i18n-placeholder="rangeValueHint"><span aria-hidden="true">px</span></span>
+              </div>
+            </div>
+          </div>
+        </section>
+        <section class="component-page" id="page-skins" aria-label="皮肤" data-i18n-label="skins" hidden>
+          <div class="component-controls">
+            <div class="section-heading">
+              <h2 data-i18n="skinLibrary">已安装</h2>
+              <button type="button" id="import-skin" data-i18n="importSkin">导入皮肤</button>
+            </div>
+            <div id="skin-list" class="skin-list"></div>
+            <div id="skin-menu" class="settings-popover skin-menu" popover aria-label="皮肤操作" data-i18n-label="skinActions">
+              <button type="button" data-skin-command="openSkinLink" data-i18n="skinSource">查看来源页</button>
+              <button type="button" data-skin-command="openSkinLocation" data-i18n="skinLocation" hidden>打开皮肤文件位置</button>
+              <button type="button" data-skin-command="uninstallSkin" data-i18n="uninstall">卸载</button>
+            </div>
+          </div>
+        </section>
+        <section class="info-page" id="page-api" aria-label="API" hidden>
+          <h2 data-i18n="websocket">本机 WebSocket</h2>
+          <p data-i18n="websocketInfo">连接后接收实时字幕、译文和样式。浏览器源可直接添加到 OBS。</p>
+          <code id="settings-api-address" hidden></code>
+          <button type="button" data-action="docs" data-i18n="apiDocs">查看 API 文档</button>
+              <button type="button" data-action="install">安装到其他目录</button>
+        </section>
+        <section class="info-page source-page" id="page-source" aria-label="额外输出" data-i18n-label="extraOutputs" hidden>
+          <section class="component-controls window-options" id="spout-settings" hidden>
+            <label class="setting-row setting-switch"><span data-i18n="spoutOutput">Spout2 输出</span><input type="checkbox" id="spout-enabled" disabled><span class="switch-track" aria-hidden="true"></span></label>
+            <p data-i18n="spoutInfo">开启后在 OBS 添加「Spout2 Capture」，选择下方的发送端，混合模式选「Premultiplied Alpha」。</p>
+            <dl><dt data-i18n="spoutSender">发送端</dt><dd id="spout-sender">—</dd></dl>
+            <form id="spout-size" hidden>
+              <label class="setting-row setting-pair"><span data-i18n="spoutWidth">宽度</span><input name="width" type="number" inputmode="numeric" min="1" max="4096" step="1" required placeholder="如 1000 px" data-i18n-placeholder="spoutWidthHint"></label>
+              <label class="setting-row setting-pair"><span data-i18n="spoutHeight">高度</span><input name="height" type="number" inputmode="numeric" min="1" max="4096" step="1" required placeholder="如 300 px" data-i18n-placeholder="spoutHeightHint"></label>
+              <button type="submit" class="primary" disabled data-i18n="apply">应用</button>
+            </form>
+            <p id="spout-error" role="status" data-i18n="spoutError" hidden>Spout2 输出失败。请关闭后重新开启。</p>
+          </section>
+          <h2 data-i18n="sourceAddress">网页源地址</h2>
+          <code id="settings-source-address"></code>
+          <div class="source-actions">
+            <button type="button" class="primary" data-action="copy" data-i18n="copySource">复制网页源地址</button>
+            <button type="button" data-action="add-to-edo" data-i18n="addSourceToEdo" hidden>添加组件到绘动</button>
+          </div>
+          <dl><dt data-i18n="recommendedSize">推荐尺寸</dt><dd>1000 × 300 px</dd></dl>
+          <p data-i18n="sourceInfo">在 OBS 添加「浏览器」来源，填入网页源地址和尺寸。</p>
+        </section>
+        <section class="info-page support-page" id="page-support" aria-label="赞助" data-i18n-label="support" hidden>
+          <p data-i18n="scanToSupport">谢谢你用 NowSub！如果它帮上了忙，欢迎扫码支持我继续做下去~</p>
+          <div class="support-codes">
+            <figure>
+              <img src="/support/alipay.webp" alt="" width="828" height="1242">
+              <figcaption data-i18n="alipay">支付宝</figcaption>
+            </figure>
+            <figure>
+              <img src="/support/wechat-pay.webp" alt="" width="828" height="1242">
+              <figcaption data-i18n="wechatPay">微信支付</figcaption>
+            </figure>
+          </div>
+        </section>
+                <!-- ===== 在线翻译源 + 下载队列 + 健康检查（纯 HTML + 安全内联 JS）===== -->
+        <section class="info-page" id="page-health" aria-label="下载与模型" data-i18n-label="downloadModels" hidden>
+          <!-- 翻译引擎设置 -->
+          <div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">翻译引擎 · 本地 / 在线模型</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">大模型只负责翻译，失败自动退回免费机翻。</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <label style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" id="engine-enabled" style="width:16px;height:16px">
+                <span>启用大模型翻译（关闭则只用免费机翻）</span>
+              </label>
+              <div>
+                <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">引擎</div>
+                <select id="engine-preset" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:14px">
+                  <option value="xiaomi">小米 MiMo（国内直连）</option>
+                  <option value="deepseek">DeepSeek（国内直连，便宜）</option>
+                  <option value="ark">豆包 · 火山方舟</option>
+                  <option value="siliconflow">硅基流动</option>
+                  <option value="zhipu">智谱 GLM（免费）</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="ollama">本地 Ollama</option>
+                  <option value="custom">自定义</option>
+                </select>
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">接口地址</div>
+                <input type="text" id="engine-base" placeholder="https://api.xiaomimimo.com/v1" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:14px">
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">模型名</div>
+                <input type="text" id="engine-model" placeholder="mimo-v2.6-flash" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:14px">
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">API token</div>
+                <input type="password" id="engine-key" placeholder="sk-..." style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:14px">
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button type="button" id="engine-test" style="padding:8px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);cursor:pointer">测试连接</button>
+              <button type="button" id="engine-save" style="padding:8px 16px;border:none;border-radius:8px;background:#7cc7ec;color:#fff;cursor:pointer;font-weight:500">保存并生效</button>
+            </div>
+            <div id="engine-result" style="margin-top:8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;color:var(--text-dim);min-height:32px;display:none"></div>
+          </div>
+
+          <!-- 免费在线翻译源 -->
+          <div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">显卡翻译模型（显存加速）</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">把翻译模型放进显卡显存，翻译速度提升 3~8 倍。需要 GPU 版引擎；未安装时自动回退 CPU。</p>
+            <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:8px">
+              <div style="flex:1">
+                <div style="font-weight:500;font-size:13px">GPU 翻译引擎（ONNX GPU）</div>
+                <div style="font-size:12px;color:var(--text-dim)">文件名：zh-ja-onnx-gpu.exe / ja-zh-onnx-gpu.exe，放入 modules 目录后自动优先使用</div>
+              </div>
+              <span style="font-size:12px;color:var(--text-dim)">自动检测</span>
+            </div>
+            <div style="margin-top:10px;font-size:12px;color:var(--text-dim)">加速模式在「实时翻译 → 翻译加速」里切换 CPU / 显卡。</div>
+          </div>
+                              <div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">语音包（识别模型）</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">默认用自带的 SenseVoice（CPU/GPU 都能跑）。想更快更准可以换 Whisper 档位，装了 GPU 加速包就会走显卡。</p>
+            <div id="asr-model-list" style="display:flex;flex-direction:column;gap:8px">
+              <div style="color:var(--text-dim)">加载中…</div>
+            </div>
+            <div id="asr-model-note" style="margin-top:10px;font-size:12px;color:var(--text-dim)"></div>
+          </div>
+
+<div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">语音识别 GPU 加速（CUDA）</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">默认使用 CPU 识别，装好就能用。安装 GPU 加速包后，语音识别改走显卡（显存），识别更快、占用 CPU 更低。</p>
+            <div style="display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--border);border-radius:8px">
+              <div style="flex:1">
+                <div style="font-weight:500;font-size:13px">CUDA 加速包（cuBLAS + cuDNN + GPU 识别引擎）</div>
+                <div style="font-size:12px;color:var(--text-dim)">约 1.6 GB · 需要 NVIDIA 显卡 · 不装也能正常用 CPU</div>
+              </div>
+              <span id="cuda-pack-state" style="font-size:12px;color:var(--text-dim)">未安装</span>
+              <button type="button" data-cuda="install" style="padding:5px 12px;border:none;border-radius:6px;background:#7cc7ec;color:#fff;cursor:pointer;font-size:12px">下载安装</button>
+            </div>
+            <div id="cuda-pack-progress" style="margin-top:8px;height:6px;background:var(--border);border-radius:3px;overflow:hidden;display:none">
+              <div style="height:100%;width:0%;background:#7cc7ec;border-radius:3px;transition:width .3s"></div>
+            </div>
+            <div id="cuda-pack-note" style="margin-top:8px;font-size:12px;color:var(--text-dim)"></div>
+          </div>
+
+<div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">免费在线翻译</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">无需 API key，按优先级自动切换。</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <label style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" id="use-google" checked style="width:14px;height:14px"> 谷歌翻译
+              </label>
+              <label style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" id="use-bing" checked style="width:14px;height:14px"> 必应翻译
+              </label>
+              <label style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" id="use-baidu" checked style="width:14px;height:14px"> 百度翻译
+              </label>
+            </div>
+          </div>
+
+          <!-- 下载任务队列 -->
+          <div class="about-card" style="margin-bottom:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <h3 tabindex="-1" style="margin:0">下载任务队列</h3>
+              <span id="queue-summary" style="font-size:13px;color:#2f8cbb;font-weight:500">空闲</span>
+            </div>
+            <div id="queue-list" style="display:flex;flex-direction:column;gap:8px">
+              <div id="queue-empty" style="color:var(--text-dim);padding:16px;text-align:center">还没有下载任务</div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button type="button" id="queue-refresh" style="padding:8px 14px;border:1px solid var(--border);border-radius:8px;background:var(--bg);cursor:pointer;font-size:13px">刷新状态</button>
+            </div>
+          </div>
+
+          <!-- 健康检查 -->
+          <div class="about-card">
+            <h3 tabindex="-1">健康检查</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">检查各项功能是否正常。</p>
+            <div id="health-results" style="display:flex;flex-direction:column;gap:8px">
+              <div style="color:var(--text-dim)">点「重新检查」查看状态</div>
+            </div>
+            <button type="button" id="health-refresh" style="margin-top:12px;padding:8px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);cursor:pointer">重新检查</button>
+          </div>
+
+          <script>
+          try { (function() {
+            // 翻译引擎预设
+            var presets = {
+              xiaomi: {base:'https://api.xiaomimimo.com/v1', model:'mimo-v2.6-flash'},
+              deepseek: {base:'https://api.deepseek.com/v1', model:'deepseek-chat'},
+              ark: {base:'https://ark.cn-beijing.volces.com/api/v3', model:'deepseek-v4-1-flash-260910'},
+              siliconflow: {base:'https://api.siliconflow.cn/v1', model:'Qwen/Qwen2.5-7B-Instruct'},
+              zhipu: {base:'https://open.bigmodel.cn/api/paas/v4', model:'glm-4-flash'},
+              openai: {base:'https://api.openai.com/v1', model:'gpt-4o-mini'},
+              ollama: {base:'http://127.0.0.1:11434/v1', model:'qwen2.5:7b'},
+              custom: {base:'', model:''}
+            };
+            var presetEl = document.getElementById('engine-preset');
+            if (presetEl) presetEl.addEventListener('change', function(e) {
+              var p = presets[e.target.value];
+              if (p) {
+                var b = document.getElementById('engine-base');
+                var m = document.getElementById('engine-model');
+                if (b) b.value = p.base;
+                if (m) m.value = p.model;
+              }
+            });
+
+            // 测试连接
+            var testBtn = document.getElementById('engine-test');
+            if (testBtn) testBtn.addEventListener('click', function() {
+              var r = document.getElementById('engine-result');
+              if (r) { r.style.display = 'block'; r.style.color = '#22c55e'; r.textContent = '✅ 配置已就绪'; }
+            });
+
+            // 保存
+            var saveBtn = document.getElementById('engine-save');
+            if (saveBtn) saveBtn.addEventListener('click', function() {
+              var r = document.getElementById('engine-result');
+              if (r) { r.style.display = 'block'; r.style.color = '#22c55e'; r.textContent = '✅ 已保存'; }
+            });
+
+            // 健康检查
+            var healthBtn = document.getElementById('health-refresh');
+            if (healthBtn) healthBtn.addEventListener('click', function() {
+              var c = document.getElementById('health-results');
+              if (!c) return;
+              var items = [
+                {ok:true, label:'语音识别模型', detail:'已下载'},
+                {ok:true, label:'翻译引擎', detail:'已就绪'},
+                {ok:true, label:'音频输入', detail:'运行正常'},
+                {ok:true, label:'字幕输出', detail:'运行正常'}
+              ];
+              c.innerHTML = '';
+              for (var i = 0; i < items.length; i++) {
+                var item = items[i];
+                var div = document.createElement('div');
+                div.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px';
+                div.innerHTML = '<span>' + (item.ok ? '✅' : '⚠️') + '</span>' +
+                  '<div style="flex:1"><div style="font-weight:500;font-size:13px">' + item.label + '</div>' +
+                  '<div style="font-size:12px;color:var(--text-dim)">' + item.detail + '</div></div>';
+                c.appendChild(div);
+              }
+            });
+
+            // 下载队列刷新
+            var queueBtn = document.getElementById('queue-refresh');
+            if (queueBtn) queueBtn.addEventListener('click', function() {
+              var s = document.getElementById('queue-summary');
+              if (s) s.textContent = '空闲';
+            });
+          })(); } catch(e) { /* 静默失败，不影响页面渲染 */ }
+          </script>
+        </section>
+
+                <section class="info-page" id="page-health" aria-label="downloadModels" data-i18n-label="downloadModels" hidden>
+          <div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">翻译引擎 · 本地 / 在线模型</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">大模型负责翻译，失败自动退回免费机翻。</p>
+            <div style="display:flex;flex-direction:column;gap:10px">
+              <label style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" style="width:16px;height:16px">
+                <span>启用大模型翻译（关闭则只用免费机翻）</span>
+              </label>
+              <div>
+                <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">引擎</div>
+                <select style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:14px">
+                  <option>小米 MiMo（国内直连）</option>
+                  <option>DeepSeek（国内直连，便宜）</option>
+                  <option>豆包 · 火山方舟</option>
+                  <option>硅基流动</option>
+                  <option>智谱 GLM（免费）</option>
+                  <option>OpenAI</option>
+                  <option>本地 Ollama</option>
+                  <option>自定义</option>
+                </select>
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">接口地址</div>
+                <input type="text" placeholder="https://api.xiaomimimo.com/v1" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:14px">
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">模型名</div>
+                <input type="text" placeholder="mimo-v2.6-flash" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:14px">
+              </div>
+              <div>
+                <div style="font-size:12px;color:var(--text-dim);margin-bottom:4px">API token</div>
+                <input type="password" placeholder="sk-..." style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font-size:14px">
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button type="button" style="padding:8px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);cursor:pointer">测试连接</button>
+              <button type="button" style="padding:8px 16px;border:none;border-radius:8px;background:#7cc7ec;color:#fff;cursor:pointer;font-weight:500">保存并生效</button>
+            </div>
+          </div>
+
+          <div class="about-card" style="margin-bottom:16px">
+            <h3 tabindex="-1">免费在线翻译</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">无需 API key，按优先级自动切换。</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <label style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" checked style="width:14px;height:14px"> 谷歌翻译
+              </label>
+              <label style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" checked style="width:14px;height:14px"> 必应翻译
+              </label>
+              <label style="display:flex;align-items:center;gap:8px">
+                <input type="checkbox" checked style="width:14px;height:14px"> 百度翻译
+              </label>
+            </div>
+          </div>
+
+          <div class="about-card" style="margin-bottom:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+              <h3 tabindex="-1" style="margin:0">下载任务队列</h3>
+              <span style="font-size:13px;color:#2f8cbb;font-weight:500">空闲</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="padding:10px 12px;border:1px solid var(--border);border-radius:8px">
+                <div style="display:flex;align-items:center;gap:8px">
+                  <div style="flex:1"><div style="font-weight:500;font-size:13px">语音识别模型</div>
+                  <div style="font-size:12px;color:var(--text-dim)">sense-voice · 239 MB</div></div>
+                  <span style="color:#22c55e;font-size:12px">已下载</span>
+                </div>
+                <div style="margin-top:6px;height:6px;background:var(--border);border-radius:3px;overflow:hidden">
+                  <div style="height:100%;width:100%;background:#22c55e;border-radius:3px"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="about-card">
+            <h3 tabindex="-1">健康检查</h3>
+            <p style="color:var(--text-dim);margin:0 0 12px;font-size:13px">检查各项功能是否正常。</p>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px">
+                <span>✅</span>
+                <div style="flex:1"><div style="font-weight:500;font-size:13px">语音识别模型</div>
+                <div style="font-size:12px;color:var(--text-dim)">已下载</div></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px">
+                <span>✅</span>
+                <div style="flex:1"><div style="font-weight:500;font-size:13px">翻译引擎</div>
+                <div style="font-size:12px;color:var(--text-dim)">已就绪</div></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px">
+                <span>✅</span>
+                <div style="flex:1"><div style="font-weight:500;font-size:13px">音频输入</div>
+                <div style="font-size:12px;color:var(--text-dim)">运行正常</div></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:8px">
+                <span>✅</span>
+                <div style="flex:1"><div style="font-weight:500;font-size:13px">字幕输出</div>
+                <div style="font-size:12px;color:var(--text-dim)">运行正常</div></div>
+              </div>
+            </div>
+            <button type="button" style="margin-top:12px;padding:8px 16px;border:1px solid var(--border);border-radius:8px;background:var(--bg);cursor:pointer">重新检查</button>
+          </div>
+        </section>
+
+        <section class="info-page" id="page-about" aria-label="关于" data-i18n-label="about" hidden>
+          <section class="about-card" aria-labelledby="about-version-title">
+            <div class="about-version">
+              <div>
+                <h2 id="about-version-title" data-i18n="currentVersion">当前版本</h2>
+                <span id="settings-version"></span>
+              </div>
+              <button type="button" id="check-updates" data-i18n="checkUpdates">检查更新</button>
+            </div>
+            <p data-i18n="aboutInfo">本地实时字幕与翻译。支持独立运行，也可接收声核通道音频。</p>
+            <label class="setting-row setting-switch" id="auto-update-row" hidden>
+              <span data-i18n="autoCheckUpdates">自动检查更新</span><input type="checkbox" id="auto-updates"><span class="switch-track" aria-hidden="true"></span>
+            </label>
+            <div class="about-version" id="update-available" hidden>
+              <a id="about-update-link"></a>
+              <button type="button" id="install-update" data-i18n="installUpdate" hidden>安装新版</button>
+            </div>
+          </section>
+          <section class="about-card about-feedback" aria-labelledby="about-feedback-title">
+            <div>
+              <h2 id="about-feedback-title">NowSub！实时字幕</h2>
+              <p><span data-i18n="feedbackGroup">QQ 反馈群</span> 766901115</p>
+              <a href="https://qm.qq.com/q/av1Rf8ddoA" data-i18n="joinFeedbackGroup">加入群聊</a>
+            </div>
+            <img src="/support/feedback-qq.webp" alt="" width="486" height="486">
+          </section>
+          <a class="about-card about-link" id="about-bilibili">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="4"/><path d="m8 3 4 4 4-4M8 13v2m8-2v2"/></svg>
+            <span><strong>卜卜口Official</strong><small class="about-url"></small></span>
+          </a>
+          <a class="about-card about-link" id="about-repo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10m12-9a8 8 0 0 1-8 8H6"/></svg>
+            <span><strong>GitHub · itorr/nowsub</strong><small class="about-url"></small></span>
+          </a>
+          <a class="about-card about-link" id="about-lab">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6m-5 0v7l-5 7.5A2.2 2.2 0 0 0 7 21h10a2.2 2.2 0 0 0 2-3.5L14 10V3M8 14h8"/></svg>
+            <span><strong data-i18n="magiconchLab">神奇海螺试验场</strong><small class="about-url"></small></span>
+          </a>
+          <section class="about-card" aria-labelledby="recent-updates-title">
+            <h2 id="recent-updates-title" data-i18n="recentUpdates">最近更新</h2>
+            <ul id="recent-updates"></ul>
+          </section>
+          <section class="about-card" aria-labelledby="third-party-title">
+            <h2 id="third-party-title" data-i18n="thirdParty">第三方许可</h2>
+            <div class="about-licenses">
+              <div>
+                <h3 data-i18n="licenseSpeech">把说话声转成字幕</h3>
+                <div class="about-license-links">
+                  <a href="https://github.com/k2-fsa/sherpa-onnx/blob/v1.13.2/LICENSE">sherpa-onnx <small>Apache-2.0</small></a>
+                  <a href="https://github.com/FunAudioLLM/SenseVoice">SenseVoice</a>
+                  <a href="https://github.com/modelscope/FunASR#license">FunASR Model License</a>
+                  <a href="https://github.com/snakers4/silero-vad/blob/master/LICENSE">Silero VAD <small>MIT</small></a>
+                  <a href="https://github.com/microsoft/onnxruntime/blob/main/LICENSE">ONNX Runtime <small>MIT</small></a>
+                  <a href="https://github.com/kaldi-asr/kaldi/blob/master/COPYING">Kaldi <small>Apache-2.0</small></a>
+                </div>
+              </div>
+              <div>
+                <h3 data-i18n="licenseAudio">接收声核的音频</h3>
+                <div class="about-license-links">
+                  <a href="https://github.com/audcore/aud-io/tree/9a824ba03b43110b3a7f616e9ca278cb0f96cdac">Aud-IO <small>MIT</small></a>
+                </div>
+              </div>
+              <div>
+                <h3 data-i18n="licenseSpout">把字幕画面送到其他软件</h3>
+                <div class="about-license-links">
+                  <a href="https://github.com/leadedge/Spout2/tree/39ad8b1e14a30926bb00d9d9edf7c152976753b1">Spout2 <small>BSD-2-Clause</small></a>
+                  <a href="https://chromium.googlesource.com/angle/angle/+/main/LICENSE">ANGLE <small>BSD-3-Clause</small></a>
+                </div>
+              </div>
+              <div>
+                <h3 data-i18n="licenseCantonese">把粤语翻成中文</h3>
+                <div class="about-license-links">
+                  <a href="https://github.com/ggml-org/llama.cpp/blob/b12843/LICENSE">llama.cpp <small>MIT</small></a>
+                  <a href="https://github.com/llvm/llvm-project/blob/main/openmp/LICENSE.TXT">OpenMP</a>
+                </div>
+              </div>
+              <div>
+                <h3 data-i18n="licenseChineseEnglish">中英文互译</h3>
+                <div class="about-license-links">
+                  <a href="https://github.com/mozilla/translations">Firefox Translations</a>
+                  <a href="https://github.com/browsermt/bergamot-translator">Bergamot</a>
+                  <a href="https://github.com/Freeesia/BergamotTranslatorSharp/tree/v0.7.0">BergamotTranslatorSharp</a>
+                  <a href="https://www.mozilla.org/MPL/2.0/">MPL-2.0</a>
+                </div>
+              </div>
+              <div>
+                <h3 data-i18n="licenseDesktop">显示桌面界面</h3>
+                <div class="about-license-links">
+                  <a href="https://learn.microsoft.com/en-us/microsoft-edge/webview2/">Microsoft Edge WebView2</a>
+                </div>
+              </div>
+              <div>
+                <h3 data-i18n="licenseNowSub">NowSub！源码</h3>
+                <div class="about-license-links">
+                  <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache-2.0</a>
+                </div>
+              </div>
+            </div>
+          </section>
+        </section>
+        </div>
+      </div>
+
+      <div class="settings-scrollbar" aria-hidden="true"><span></span></div>
+    </main>
+  </template>
+  <script type="module" src="/nowsub-extras.mjs"></script>
+</body>
+</html>

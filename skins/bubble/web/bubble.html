@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="color-scheme" content="light dark" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>歌映 · 漫画对话框</title>
+<style>
+  :root {
+    /* 尾巴几何：固定尺寸，让 CSS 能用 calc 算出 anchor —— JS 只管画路径 */
+    --tail-h: 44px;     /* 尾巴长度（气泡下沿到尾尖） */
+    --tip-offx: 22px;   /* 尾尖相对气泡中心向左偏移 */
+    /* anchor 锚点 —— 由 JS 从 URL 参数覆盖 */
+    --ax: 0.5;          /* 尾尖 X 占 viewport 比例 */
+    --ay: 0.80;         /* 尾尖 Y 占 viewport 比例（从顶） */
+
+    /* 看板 —— "添加看板 xxx" 指令把气泡正文换成 xxx 并钉住；"取消看板" 取消固定 */
+    --billboard-color: #ffa913;
+  }
+
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: transparent;
+    overflow: hidden;
+    font-family: "Microsoft YaHei", "PingFang SC",
+                 "Heiti SC", "黑体", "SimHei", system-ui, -apple-system, sans-serif;
+  }
+
+  /* 各语言的字体栈 —— 目标是 Microsoft YaHei 风格的无衬线黑体观感，
+     让日文 / 韩文 / 繁体也能挑到笔画粗细、字面率最接近雅黑的字体 */
+  .bubble-text[lang="ja"] {
+    font-family: "Microsoft YaHei", "Yu Gothic UI", "Yu Gothic",
+                 "Meiryo", "MS Gothic", sans-serif;
+  }
+  .bubble-text[lang="ko"] {
+    font-family: "Microsoft YaHei", "Malgun Gothic", "맑은 고딕",
+                 "Apple SD Gothic Neo", sans-serif;
+  }
+  .bubble-text[lang="yue"],
+  .bubble-text[lang="zh-HK"],
+  .bubble-text[lang="zh-TW"] {
+    font-family: "Microsoft YaHei", "Microsoft JhengHei",
+                 "PingFang TC", "Heiti TC", sans-serif;
+  }
+  .bubble-text[lang="en"] {
+    font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+  }
+
+  .bubble {
+    position: fixed;
+    width: max-content;
+    max-width: 86vw;
+    /* 尾尖 X 对齐：左边缘 = ax*vw + tipOffX（因为尾尖在气泡中心左侧 tipOffX）
+       再用 translateX(-50%) 把气泡居中到这个点 */
+    left: calc(var(--ax) * 100vw + var(--tip-offx));
+    /* 尾尖 Y 对齐：bottom = (1 - ay)*vh + tailH，让尾尖落在 ay*vh 上 */
+    bottom: calc((1 - var(--ay)) * 100vh + var(--tail-h));
+
+    /* 动画初值 —— 缩放原点放在尾尖，避免抖动 */
+    transform: translateX(-50%) scale(0.96);
+    transform-origin: calc(50% - var(--tip-offx)) calc(100% + var(--tail-h));
+
+    opacity: 0;
+    transition: opacity 300ms cubic-bezier(.2,.7,.2,1),
+                transform 300ms cubic-bezier(.2,.7,.2,1);
+    will-change: opacity, transform;
+  }
+  .bubble[data-visible] {
+    opacity: 1;
+    transform: translateX(-50%) scale(1);
+  }
+  .bubble[data-hiding] {
+    opacity: 0;
+    transform: translateX(-50%) scale(0.98);
+    transition: opacity 500ms ease, transform 500ms ease;
+  }
+
+  .bubble-bg {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    overflow: visible;
+  }
+  .bubble-bg path {
+    fill: #fff;
+    stroke: #000;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .bubble-text {
+    position: relative;
+    z-index: 2;
+    color: #000;
+    font-weight: 900;
+    line-height: 1.22;
+    text-align: center;
+    /* 分行由 JS 决定：pre 保留 \n、不自动换行，
+       overflow + scrollWidth 用来检测单行是否超宽 → 加行重排 */
+    white-space: pre;
+    word-break: keep-all;
+    max-width: 90vw;
+    /* 留出尾巴两侧的圆角空间。 */
+    min-width: calc(260px * var(--unit, 1));
+    padding: calc(32px * var(--unit, 1)) calc(62px * var(--unit, 1));
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+
+  .bubble[data-interim] .bubble-text {
+    opacity: 0.3;
+    transition: opacity 300ms ease;
+    animation: interim-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes interim-pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.38; }
+  }
+
+  .bubble-translation { display: block; font-size: .72em; margin-top: .18em; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bubble, .bubble[data-hiding], .bubble[data-interim] .bubble-text {
+      animation: none;
+      transition: none;
+    }
+  }
+
+  /* 看板模式：复用气泡本体的布局，换正文 + 气泡描边 / 填充配色，并标记 pinned 状态（不自动隐藏） */
+  .bubble[data-pinned] .bubble-text {
+    color: var(--billboard-color);
+  }
+  .bubble[data-pinned] .bubble-bg path {
+    fill: #fff0d7;
+    stroke: var(--billboard-color);
+  }
+
+  /* 调试 */
+  .debug body { background: rgba(80,80,80,.2); }
+  .debug .anchor-dot {
+    position: fixed; width: 10px; height: 10px; background: red;
+    border-radius: 50%; transform: translate(-50%,-50%); z-index: 99;
+    left: calc(var(--ax) * 100vw);
+    top:  calc(var(--ay) * 100vh);
+  }
+</style>
+</head>
+<body>
+
+<div class="anchor-dot"></div>
+
+<div class="bubble" id="bubble">
+  <svg class="bubble-bg" id="bubbleSvg" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <filter id="roughen" x="-6%" y="-6%" width="112%" height="112%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.009" numOctaves="2" seed="5" />
+        <feDisplacementMap in="SourceGraphic" scale="1.4" />
+      </filter>
+    </defs>
+    <path id="bubblePath" d="" filter="url(#roughen)" />
+  </svg>
+  <div class="bubble-text" id="bubbleText"></div>
+</div>
+
+
+<script type="module">
+import { applyReplacements, addReplacement, TEXT_REPLACEMENTS } from './text-replacements.mjs';
+import { tokenize, splitLines } from './wrap-lines.mjs';
+window._textReplacements = TEXT_REPLACEMENTS;
+window._addReplacement = addReplacement;
+
+(() => {
+  const QS = new URLSearchParams(location.search);
+  if (QS.has('debug')) document.documentElement.classList.add('debug');
+
+  const parentOrigin = "https://app.nowsub.invalid";
+
+  // 把 URL 中的锚点写入 CSS 变量（位置全由 CSS 算）
+  const rootStyle = document.documentElement.style;
+  if (QS.has('ax')) rootStyle.setProperty('--ax', parseFloat(QS.get('ax')));
+  if (QS.has('ay')) rootStyle.setProperty('--ay', parseFloat(QS.get('ay')));
+
+  const bubble = document.getElementById('bubble');
+  const svg    = document.getElementById('bubbleSvg');
+  const path   = document.getElementById('bubblePath');
+  const textEl = document.getElementById('bubbleText');
+
+  const PAD_OUT = 30;
+  const MAX_FONT = 80;
+  const MIN_FONT = 24;
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let unit = 1;
+  let layout = {};
+  let rawText = '';
+  let translations = [];
+
+  function updateGeometry() {
+    unit = Math.min(1, window.innerWidth / 560, window.innerHeight / 320);
+    rootStyle.setProperty('--unit', unit);
+    rootStyle.setProperty('--tail-h', (44 * unit) + 'px');
+    rootStyle.setProperty('--tip-offx', (22 * unit) + 'px');
+  }
+
+  function writeLines(lines, translated) {
+    textEl.textContent = lines.join('\n');
+    for (const lines of translated) {
+      const row = document.createElement('span');
+      row.className = 'bubble-translation';
+      row.textContent = lines.join('\n');
+      textEl.append(row);
+    }
+  }
+
+  function renderLines(tokens, translated, count) {
+    const originalWeight = tokens.reduce((sum, word) => sum + word.weight, 0);
+    writeLines(splitLines(tokens, count), translated.map(words => {
+      const weight = words.reduce((sum, word) => sum + word.weight, 0);
+      const rows = Math.min(words.length, 4, Math.max(1, Math.ceil(count * weight / originalWeight)));
+      return splitLines(words, rows);
+    }));
+  }
+
+  function fitText() {
+    updateGeometry();
+    textEl.style.maxWidth = Math.floor(window.innerWidth * .86) + 'px';
+    textEl.style.maxHeight = Math.floor(window.innerHeight * .61) + 'px';
+    textEl.style.lineHeight = layout.lineHeight || 1.22;
+    textEl.style.letterSpacing = ((layout.letterSpacing ?? 1.1) - 1.1) * .5 + 'em';
+    textEl.style.fontFamily = layout.fontOverride ? JSON.stringify(layout.fontOverride) : '';
+    const tokens = tokenize(rawText);
+    if (tokens.length === 0) { textEl.textContent = ''; return; }
+
+    const totalWeight = tokens.reduce((s, t) => s + t.weight, 0);
+    // 不允许单行少于 ~2 权重，避免单字符成一行浪费空间
+    const MAX_N = Math.min(8, tokens.length, Math.max(1, Math.ceil(totalWeight / 2)));
+
+    // 策略：
+    //   高度够用时尽量多行 —— 因为更多行能让每行更短 → 字号更大
+    //   只有当字号提升 ≥ 8px 才值得换多一行（否则留单行更干净）
+    //   一旦 w < h 就停止加行（否则气泡越来越像竖条）
+    //   如果所有 N 都是 w < h，取第一个能装下的（首选单行）
+    const FONT_IMPROVE_STEP = 8 * unit;
+    const scale = (layout.size ?? 50) / 50;
+    const maxFont = Math.max(1, MAX_FONT * scale * unit);
+    const minFont = Math.max(1, MIN_FONT * scale * unit);
+    const translated = translations.map(tokenize).filter(words => words.length);
+    let best = null; // {N, size, w, h}
+    for (let N = 1; N <= MAX_N; N++) {
+      renderLines(tokens, translated, N);
+      let size = maxFont;
+      textEl.style.fontSize = size + 'px';
+      while (size > minFont &&
+             (textEl.scrollHeight > textEl.clientHeight ||
+              textEl.scrollWidth  > textEl.clientWidth)) {
+        size = Math.max(minFont, size - Math.max(.5, 2 * unit));
+        textEl.style.fontSize = size + 'px';
+      }
+      const fits = textEl.scrollHeight <= textEl.clientHeight &&
+                   textEl.scrollWidth  <= textEl.clientWidth;
+      if (!fits) continue;
+      const rect = textEl.getBoundingClientRect();
+      const cand = { N, size, w: rect.width, h: rect.height };
+
+      if (!best) {
+        best = cand;
+      } else if (cand.w >= cand.h && cand.size > best.size + FONT_IMPROVE_STEP - 1) {
+        // 更多行，字号显著更大，且宽比高长 —— 采纳
+        best = cand;
+      }
+      // 高度已经超过宽度：再加行只会更瘦长，停
+      if (cand.w < cand.h) break;
+    }
+
+    if (!best) {
+      // 所有 N 在 MIN_FONT 下都装不下：保持最后一次渲染（overflow:hidden 会截）
+      return;
+    }
+    renderLines(tokens, translated, best.N);
+    textEl.style.fontSize = best.size + 'px';
+  }
+
+  function roundCorner(prev, cur, next, r) {
+    const vp = { x: prev.x - cur.x, y: prev.y - cur.y };
+    const vn = { x: next.x - cur.x, y: next.y - cur.y };
+    const lp = Math.hypot(vp.x, vp.y) || 1;
+    const ln = Math.hypot(vn.x, vn.y) || 1;
+    const rr = Math.min(r, lp * 0.45, ln * 0.45);
+    return {
+      back: { x: cur.x + vp.x / lp * rr, y: cur.y + vp.y / lp * rr },
+      fwd:  { x: cur.x + vn.x / ln * rr, y: cur.y + vn.y / ln * rr },
+    };
+  }
+  const fmt = n => n.toFixed(2);
+
+  function redraw() {
+    const w = textEl.offsetWidth;
+    const h = textEl.offsetHeight;
+    const TAIL_H = 44 * unit;
+    const TIP_OFFX = 22 * unit;
+    const STROKE_W = 9 * unit;
+    const TAIL_W = 68 * unit;
+    const TAIL_CORNER = 16 * unit;
+
+    const cx = w / 2;
+    // R 必须让 flat bottom 区间能完整容下"尾巴基部 + 两侧圆角" —— 否则
+    // rounded-corner 的 `back` 点会落在 prev 点的另一侧，形成凹肩。
+    // 条件：w - R  >=  cx + TAIL_W/2 + TAIL_CORNER + margin
+    //     ⇔ R <= w/2 - TAIL_W/2 - TAIL_CORNER - margin
+    const rMarginRoom = (w - TAIL_W) / 2 - TAIL_CORNER - 4;
+    const R = Math.max(0, Math.min(h / 2, rMarginRoom, 120 * unit));
+
+    const rightAttach = { x: cx + TAIL_W / 2, y: h };
+    const leftAttach  = { x: cx - TAIL_W / 2, y: h };
+    const tip         = { x: cx - TIP_OFFX,   y: h + TAIL_H };
+
+    const prevOfRA = { x: w - R, y: h };
+    const nextOfLA = { x: R,     y: h };
+    const ra = roundCorner(prevOfRA, rightAttach, tip,        TAIL_CORNER);
+    const tp = roundCorner(rightAttach, tip, leftAttach,      TAIL_CORNER);
+    const la = roundCorner(tip, leftAttach, nextOfLA,         TAIL_CORNER);
+
+    const d = [
+      `M ${R} 0`,
+      `L ${w - R} 0`,
+      `A ${R} ${R} 0 0 1 ${w} ${R}`,
+      `L ${w} ${h - R}`,
+      `A ${R} ${R} 0 0 1 ${w - R} ${h}`,
+      `L ${fmt(ra.back.x)} ${fmt(ra.back.y)}`,
+      `Q ${fmt(rightAttach.x)} ${fmt(rightAttach.y)} ${fmt(ra.fwd.x)} ${fmt(ra.fwd.y)}`,
+      `L ${fmt(tp.back.x)} ${fmt(tp.back.y)}`,
+      `Q ${fmt(tip.x)} ${fmt(tip.y)} ${fmt(tp.fwd.x)} ${fmt(tp.fwd.y)}`,
+      `L ${fmt(la.back.x)} ${fmt(la.back.y)}`,
+      `Q ${fmt(leftAttach.x)} ${fmt(leftAttach.y)} ${fmt(la.fwd.x)} ${fmt(la.fwd.y)}`,
+      `L ${R} ${h}`,
+      `A ${R} ${R} 0 0 1 0 ${h - R}`,
+      `L 0 ${R}`,
+      `A ${R} ${R} 0 0 1 ${R} 0`,
+      'Z',
+    ].join(' ');
+
+    const totalW = w + PAD_OUT * 2;
+    const totalH = h + TAIL_H + PAD_OUT * 2;
+    svg.setAttribute('width',  totalW);
+    svg.setAttribute('height', totalH);
+    svg.setAttribute('viewBox', `${-PAD_OUT} ${-PAD_OUT} ${totalW} ${totalH}`);
+    svg.style.left = (-PAD_OUT) + 'px';
+    svg.style.top  = (-PAD_OUT) + 'px';
+    path.setAttribute('d', d);
+    path.setAttribute('stroke-width', STROKE_W);
+    // 定位和 transform-origin 全交给 CSS —— 尾尖天然稳定
+  }
+
+  // ---------- 看板：复用气泡本体（同布局），区别仅在 .pinned 状态 ----------
+  // pinned=true → 不自动隐藏、不被新 ASR 覆盖、文字呈金色（CSS .bubble[data-pinned] ）
+  let pinned = false;
+  // 占位声明 —— 真正的实现在下方 showMessage / startHide 完成后再赋值
+  let _showBillboard = () => {};
+  let _hideBillboard = () => {};
+  function showBillboard(keyword, lang) { _showBillboard(keyword, lang); }
+  function hideBillboard()              { _hideBillboard(); }
+
+  // ---------- 指令系统（可扩展） ----------
+  // 每条指令 = { name, match(text) -> bool, handle(text, ctx) -> bool|void }
+  // showMessage 只在 isFinal=true 时尝试匹配；命中即吞掉这句台词，不渲染气泡。
+  const COMMANDS = [];
+  function registerCommand(cmd) {
+    if (!cmd || typeof cmd.match !== 'function' || typeof cmd.handle !== 'function') return;
+    COMMANDS.push(cmd);
+  }
+  function tryCommand(text, ctx) {
+    for (const cmd of COMMANDS) {
+      try {
+        if (cmd.match(text, ctx)) {
+          cmd.handle(text, ctx);
+          return true;
+        }
+      } catch (e) {
+        console.error('[bubble] command error:', cmd.name || '<anonymous>', e);
+      }
+    }
+    return false;
+  }
+
+  // 指令匹配：识别"添加看板X" / "添加看板 X" / "添加，看板X" / "添 加 看 板 X" / 全半角混杂等
+  // ASR 经常会把多字词转成"字 字 字"间夹空格 / 标点，所以匹配需要允许每个字之间也插分隔符
+  const SEP_CLASS = '[，,、\\s:：。.!?！？]';
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function stripPrefix(text, words) {
+    let s = text.trim();
+    for (const w of words) {
+      // 把 "添加" 编成 "添[sep]*加" —— 字字之间允许 0+ 分隔符；前面也允许 0+ 分隔符
+      const inner = [...w].map(c => escRe(c)).join(SEP_CLASS + '*');
+      const re = new RegExp('^' + SEP_CLASS + '*' + inner);
+      const m = s.match(re);
+      if (!m) return null;
+      s = s.slice(m[0].length);
+    }
+    return s.replace(new RegExp('^' + SEP_CLASS + '+'), '').trim();
+  }
+
+  // 内置指令：添加看板 / 取消看板
+  registerCommand({
+    name: 'addBillboard',
+    match: (text) => stripPrefix(text, ['添加', '看板']) !== null,
+    handle: (text, ctx) => {
+      const keyword = stripPrefix(text, ['添加', '看板']);
+      // 看板内容也走谐音替换 —— 所有最终展示在气泡里的文字都是替换后的
+      if (keyword) showBillboard(applyReplacements(keyword), ctx?.lang);
+    },
+  });
+  registerCommand({
+    name: 'removeBillboard',
+    match: (text) => stripPrefix(text, ['取消', '看板']) !== null,
+    handle: () => hideBillboard(),
+  });
+
+  // 暴露给外部 / 控制台扩展
+  window._registerCommand = registerCommand;
+  window._showBillboard = showBillboard;
+  window._hideBillboard = hideBillboard;
+
+  // ---------- 显示状态机 ----------
+  let showingFrame, hidingTimer;
+
+  function showMessage(text, isFinal, lang, translated = [], preview = false) {
+    if (!text) return;
+
+    // 判断是不是字符串
+    if(typeof text !== 'string') return;
+
+    text = text.trim();
+    text = text.replace(/。+$/, ''); // 去掉结尾的句号，显得更干净
+
+    if (!text) return;
+
+    // 指令拦截（仅 final，避免 interim 一路打字时半成品就触发）—— 命中即吞，不进气泡
+    if (isFinal && !preview && tryCommand(text, { lang })) return;
+
+    // 看板钉住时，新台词不覆盖正文（指令本身已在 tryCommand 处理）
+    if (pinned) return;
+
+    // 谐音替换 —— 在指令拦截之后做，所以 "添加看板 去卫生间" 仍然按原文设看板
+    text = applyReplacements(text);
+
+    clearTimeout(hidingTimer); hidingTimer = null;
+
+    // lang：utae-sensevoice 输出 zh / en / ja / ko / yue / null
+    // 直接落到 DOM，既让浏览器按语言挑字形，也让 CSS 挑对应字体栈
+    if (typeof lang === 'string' && lang) {
+      textEl.setAttribute('lang', lang);
+    } else {
+      textEl.removeAttribute('lang');
+    }
+
+    rawText = text;
+    translations = translated;
+    fitText();
+    redraw();
+
+    showBubble();
+    bubble.toggleAttribute('data-interim', !isFinal);
+  }
+
+  function showBubble() {
+    bubble.removeAttribute('data-hiding');
+    cancelAnimationFrame(showingFrame);
+    showingFrame = requestAnimationFrame(() => bubble.setAttribute('data-visible', ''));
+  }
+
+  function startHide() {
+    if (pinned || !rawText || bubble.hasAttribute('data-hiding')) return;
+    cancelAnimationFrame(showingFrame);
+    bubble.setAttribute('data-hiding', '');
+    bubble.removeAttribute('data-interim');
+    hidingTimer = setTimeout(() => {
+      bubble.removeAttribute('data-visible');
+      bubble.removeAttribute('data-hiding');
+      rawText = '';
+      translations = [];
+      textEl.textContent = '';
+    }, reduceMotion.matches ? 0 : 500);
+  }
+
+  // 把看板的 show / hide 实现接到现成的渲染管线上 —— 同布局，区别仅在 .pinned 类
+  _showBillboard = (keyword, lang) => {
+    pinned = true;
+    clearTimeout(hidingTimer); hidingTimer = null;
+    if (typeof lang === 'string' && lang) textEl.setAttribute('lang', lang);
+    else textEl.removeAttribute('lang');
+    rawText = keyword;
+    translations = [];
+    fitText();
+    redraw();
+    bubble.removeAttribute('data-hiding');
+    bubble.removeAttribute('data-interim');
+    bubble.setAttribute('data-pinned', '');
+    showBubble();
+  };
+  _hideBillboard = () => {
+    pinned = false;
+    bubble.removeAttribute('data-pinned');
+    startHide();  // 取消看板 = 像普通台词一样淡出
+  };
+
+  window.addEventListener('resize', () => {
+    if (bubble.hasAttribute('data-visible')) { fitText(); redraw(); }
+  });
+
+  let previous;
+  let previousLayout;
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || event.origin !== parentOrigin) return;
+    const frame = event.data;
+    if (frame?.type !== 'nowsub:caption' || frame.version !== 1 || !Array.isArray(frame.lines)) return;
+
+    layout = frame.layout || {};
+    const nextLayout = JSON.stringify(layout);
+    const [text, ...translated] = frame.lines;
+    if (!text) {
+      previous = undefined;
+      startHide();
+      return;
+    }
+    const key = JSON.stringify([frame.sequence, frame.preview, frame.lang, frame.final, frame.lines, frame.placeholder]);
+    if (key !== previous) {
+      previous = key;
+      showMessage(text, frame.final, frame.lang, frame.placeholder ? [] : translated, frame.preview);
+    } else if (rawText && nextLayout !== previousLayout) {
+      fitText();
+      redraw();
+    }
+    previousLayout = nextLayout;
+  });
+
+  window._demo = (t, interim, lang) => showMessage(t, !interim, lang || null);
+})();
+</script>
+</body>
+</html>

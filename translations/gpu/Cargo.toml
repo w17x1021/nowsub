@@ -1,0 +1,16 @@
+[package]
+name = "nowsub-translate-gpu"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+nowsub-module-api = { path = "../../input-api" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ort = { version = "2.0.0-rc.10", default-features = false, features = ["load-dynamic", "cuda"] }
+tokenizers = { version = "0.21", default-features = false, features = ["onig", "unstable_wasm"] }
+ndarray = "0.16"

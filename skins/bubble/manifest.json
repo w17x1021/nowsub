@@ -1,0 +1,29 @@
+{
+  "schema": 2,
+  "id": "nowsub.bubble",
+  "name": "漫画对话框",
+  "names": {
+    "zh-Hant": "漫畫對話框",
+    "zh-TW": "漫畫對話框",
+    "yue": "漫畫對話框",
+    "en": "Comic Bubble",
+    "ja": "吹き出し",
+    "ko": "만화 말풍선"
+  },
+  "version": "0.2.3",
+  "author": {
+    "name": "NowSub"
+  },
+  "link": "https://www.utae.cn/asr/bubble.html",
+  "preview": "cover.png",
+  "web": "web/bubble.html",
+  "bubble": true,
+  "style": {
+    "font": "Microsoft YaHei",
+    "outline": 0,
+    "shadow": 0,
+    "blur": 0,
+    "distance": 0,
+    "textColor": "#000000"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "id": "nowsub.mint-soda",
+  "name": "薄荷汽水",
+  "names": {
+    "ja": "ミントソーダ",
+    "en": "Mint Soda",
+    "yue": "薄荷汽水",
+    "ko": "민트 소다"
+  },
+  "version": "0.1.4",
+  "author": {
+    "name": "NowSub"
+  },
+  "link": "https://github.com/itorr/nowsub",
+  "preview": "cover.webp",
+  "background": "dialogue.webp",
+  "style": {
+    "font": "Microsoft JhengHei",
+    "size": 64,
+    "outline": 0,
+    "shadow": 0,
+    "blur": 0,
+    "distance": 0,
+    "textColor": "#205847",
+    "outlineColor": "#fff0f1",
+    "hue": 110
+  },
+  "backgroundFill": true
+}
