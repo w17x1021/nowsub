@@ -9,6 +9,11 @@ use std::{mem::size_of, ptr, slice};
 struct Config {
     model: String,
     tokens: String,
+    /// Whisper 系模型：给出 encoder/decoder 时走 Whisper，否则走 SenseVoice
+    #[serde(default)]
+    encoder: Option<String>,
+    #[serde(default)]
+    decoder: Option<String>,
     language: String,
     threads: i32,
     use_itn: bool,

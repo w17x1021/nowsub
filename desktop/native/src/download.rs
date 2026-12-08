@@ -53,6 +53,9 @@ pub fn run_with_progress(
 }
 
 pub fn cached_path(state: &Path, model: &Asset) -> Option<PathBuf> {
+    if model.hash.is_empty() {
+        return None;
+    }
     let index = nowsub_state::get(state, "assets")?;
     let md5 = index[model.hash].as_str()?;
     if md5.len() != 32 || !md5.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -172,7 +175,9 @@ fn verified_md5(path: &Path, model: &Asset, cancel: &AtomicBool) -> Result<Optio
         hash.update(&buffer[..size]);
         md5.update(&buffer[..size]);
     }
-    Ok((format!("{:x}", hash.finalize()) == model.hash).then(|| format!("{:x}", md5.finalize())))
+    let digest = format!("{:x}", hash.finalize());
+    let ok = model.hash.is_empty() || digest == model.hash;
+    Ok(ok.then(|| format!("{:x}", md5.finalize())))
 }
 
 fn install(
@@ -185,7 +190,7 @@ fn install(
 ) -> Result<()> {
     let advance = |bytes| progress(model.path, bytes);
     let asset = model.path;
-    let tag = &model.hash[..12];
+    let tag = model.hash.get(..12).unwrap_or("no-hash");
     let target = if let Some(state) = cached {
         if let Some(path) = cached_path(state, model) {
             if let Some(md5) = verified_md5(&path, model, cancel)? {

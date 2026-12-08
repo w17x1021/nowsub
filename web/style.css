@@ -105,8 +105,28 @@ h1, h2, fieldset { margin: 0; }
 }
 .settings-header button[data-action="hide"]:hover { background: #c42b1c; color: white; }
 .settings-header button[data-action="hide"]:active { background: #a42616; }
+
+/* 最小化按钮：紧挨关闭按钮左侧 */
+.settings-header button[data-action="minimize"] {
+  position: fixed;
+  inset: 0 46px auto auto;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  filter: none;
+  z-index: 1;
+}
+.settings-header button[data-action="minimize"]:hover { background: rgba(255,255,255,.12); color: #fff; }
+.settings-header button[data-action="minimize"]:active { background: rgba(255,255,255,.2); }
 .settings-header button[data-action="hide"]:focus-visible { outline-offset: -3px; }
 .settings-header button[data-action="hide"] svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
+.settings-header button[data-action="minimize"] svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .settings { cursor: move; user-select: none; }
 .settings :is(input, textarea, [contenteditable]:not([contenteditable="false"])) { user-select: text; }
 .settings :is(button, a, select, input, label, textarea, [contenteditable]) { cursor: default; }

@@ -92,6 +92,19 @@ impl Provider {
             return self.bundled_executable(paths);
         }
         let name = format!("{}-onnx.exe", self.direction);
+        // 显卡翻译：用户选了 gpu 且存在 GPU 版引擎时优先使用（模型跑在显存里）
+        let gpu_wanted = nowsub_state::get(&paths.state, "translate-accel")
+            .and_then(|value| value.as_str().map(|mode| mode == "gpu"))
+            .unwrap_or(false);
+        if gpu_wanted {
+            let gpu_name = format!("{}-onnx-gpu.exe", self.direction);
+            for home in [paths.state.join("modules"), paths.runtime.join("modules")] {
+                let candidate = home.join(&gpu_name);
+                if candidate.is_file() {
+                    return candidate;
+                }
+            }
+        }
         if let Some(home) = self.supplied() {
             return home.join(name);
         }
@@ -184,15 +197,30 @@ impl Services {
                 "--port",
                 &self.port.to_string(),
             ])
-            .arg("--model")
-            .arg(model_filename("sense-voice/model.int8.onnx")?)
-            .arg("--tokens")
-            .arg(model_filename("sense-voice/tokens.txt")?)
+            .args(asr_model_args(
+                &self.paths,
+                model_filename("sense-voice/model.int8.onnx")?,
+                model_filename("sense-voice/tokens.txt")?,
+            )?)
             .arg("--vad-model")
             .arg(model_filename("silero_vad.onnx")?)
             .arg("--runtime")
             .arg(&self.paths.runtime)
             .env("NOWSUB_STATE_DIR", &self.paths.state)
+            // 让核心进程能找到 onnxruntime / CUDA 依赖
+            .env(
+                "PATH",
+                format!(
+                    "{};{}",
+                    self.paths.runtime.display(),
+                    std::env::var("PATH").unwrap_or_default()
+                ),
+            )
+            .env(
+                "NOWSUB_ASR_PROVIDER",
+                if asr_accel_gpu(&self.paths) { "cuda" } else { "cpu" },
+            )
+            .args(translate_args(&self.paths))
             .env("NOWSUB_DESKTOP_SEGMENTATION_STATE", &self.paths.state)
             .env("NOWSUB_NOTIFY_READY", "1")
             .stdout(Stdio::piped());
@@ -627,5 +655,86 @@ mod tests {
         assert!(owned[2].join("installed").is_file());
         fs::remove_dir_all(root)?;
         Ok(())
+    }
+}
+
+
+/// 根据设置生成识别模型参数：默认 SenseVoice，选中 Whisper 档位时给出
+/// encoder / decoder / tokens，实现多档模型 + GPU 加速。
+fn asr_model_args(paths: &Paths, default_model: PathBuf, default_tokens: PathBuf) -> Result<Vec<String>> {
+    let selection = nowsub_state::get(&paths.state, "asr-model")
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_default();
+    if let Some(variant) = crate::models::whisper_variants()
+        .into_iter()
+        .find(|item| item.id == selection)
+    {
+        let root = paths.runtime.join("models");
+        let mut encoder = String::new();
+        let mut decoder = String::new();
+        let mut tokens = String::new();
+        for asset in &variant.assets {
+            let path = root.join(asset.path);
+            if asset.path.ends_with("-encoder.int8.onnx") {
+                encoder = path.to_string_lossy().into_owned();
+            } else if asset.path.ends_with("-decoder.int8.onnx") {
+                decoder = path.to_string_lossy().into_owned();
+            } else if asset.path.ends_with("-tokens.txt") {
+                tokens = path.to_string_lossy().into_owned();
+            }
+        }
+        if !encoder.is_empty() && !decoder.is_empty() && !tokens.is_empty() {
+            return Ok(vec![
+                "--model".into(),
+                encoder.clone(),
+                "--encoder".into(),
+                encoder,
+                "--decoder".into(),
+                decoder,
+                "--tokens".into(),
+                tokens,
+            ]);
+        }
+    }
+    Ok(vec![
+        "--model".into(),
+        default_model.to_string_lossy().into_owned(),
+        "--tokens".into(),
+        default_tokens.to_string_lossy().into_owned(),
+    ])
+}
+
+
+/// 语音识别是否走显卡（设置 asr-accel=gpu 且装了 CUDA 包）
+fn asr_accel_gpu(paths: &Paths) -> bool {
+    let mode = nowsub_state::get(&paths.state, "asr-accel")
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_else(|| String::from("gpu"));
+    mode == "gpu" && paths.runtime.join(".cuda-pack").is_file()
+}
+
+/// 字幕翻译是否走显卡（设置 translate-accel=gpu 且 GPU 翻译模块与模型齐全）
+fn translate_args(paths: &Paths) -> Vec<String> {
+    let mode = nowsub_state::get(&paths.state, "translate-accel")
+        .and_then(|value| value.as_str().map(str::to_owned))
+        .unwrap_or_else(|| String::from("cpu"));
+    let module_ready = paths
+        .state
+        .join("modules/gpu.tr.nowsub")
+        .is_file()
+        || paths.runtime.join("modules/gpu.tr.nowsub").is_file();
+    let models = paths.runtime.join("models/nllb");
+    let model_ready = models.join("encoder_model_fp16.onnx").is_file()
+        && models.join("decoder_model_fp16.onnx").is_file()
+        && models.join("tokenizer.json").is_file();
+    if mode == "gpu" && module_ready && model_ready {
+        vec![
+            String::from("--translator"),
+            String::from("gpu"),
+            String::from("--target-language"),
+            String::from("auto"),
+        ]
+    } else {
+        Vec::new()
     }
 }

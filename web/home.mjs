@@ -90,3 +90,19 @@ async function mountHomepage() {
 
   player.start();
 }
+
+// 接收桌面端推送的观众弹幕（走 WebView2 消息通道，不打断字幕连接）
+if (window.chrome?.webview) {
+  window.chrome.webview.addEventListener('message', event => {
+    const data = event?.data;
+    if (!data) return;
+    if (data.type === 'layout') {
+      window.__nowsubLayoutPreset = data.mode || 'live';
+      if (typeof window.__nowsubLayoutChanged === 'function') window.__nowsubLayoutChanged();
+      return;
+    }
+    if (data.type !== 'chat') return;
+    const lines = Array.isArray(data.lines) ? data.lines : [];
+    if (typeof window.__nowsubSetChat === 'function') window.__nowsubSetChat(lines);
+  });
+}

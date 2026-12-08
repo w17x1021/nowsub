@@ -234,3 +234,211 @@ pub fn cantonese_engine() -> Asset {
     asset(LLAMA_ARCHIVE, 25413702, "53cc9a5e7a796398a86b0665ff07a360735ad070ee13e4fdd69f68950ff1b44c",
         &["https://github.com/ggml-org/llama.cpp/releases/download/b12843/llama-b12843-bin-win-cpu-x64.zip"])
 }
+
+// ---- Whisper 多档识别模型（sherpa-onnx 官方构建，可 GPU 加速）----
+pub struct WhisperVariant {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub note: &'static str,
+    pub vram: &'static str,
+    pub assets: Vec<Asset>,
+}
+
+const WHISPER_HOSTS: [&str; 2] = ["hf-mirror.com", "huggingface.co"];
+
+pub fn whisper_variants() -> Vec<WhisperVariant> {
+    vec![
+        WhisperVariant {
+            id: "tiny",
+            label: "tiny · 极速",
+            note: "老显卡/核显也能跑，精度一般",
+            vram: "~1 GB",
+            assets: vec![
+                Asset {
+                    path: "whisper-tiny/tiny-decoder.int8.onnx",
+                    size: 89855401,
+                    hash: "d2fece8dd42771f1df975c6c0445770d0c292bf7547c2cae04a6c0cc57540925",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/tiny-decoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-tiny/tiny-encoder.int8.onnx",
+                    size: 12937772,
+                    hash: "d24fb083ae3b1041fc24e97971d60e280c9342201fbb67b0ab428a8b4a51a434",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/tiny-encoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-tiny/tiny-tokens.txt",
+                    size: 816730,
+                    hash: "",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-tiny/resolve/main/tiny-tokens.txt")).collect(),
+                },
+            ],
+        },
+        WhisperVariant {
+            id: "base",
+            label: "base · 轻量",
+            note: "比 tiny 稳一点",
+            vram: "~1.5 GB",
+            assets: vec![
+                Asset {
+                    path: "whisper-base/base-decoder.int8.onnx",
+                    size: 130672026,
+                    hash: "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-decoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-base/base-encoder.int8.onnx",
+                    size: 29120534,
+                    hash: "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-encoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-base/base-tokens.txt",
+                    size: 816730,
+                    hash: "",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-base/resolve/main/base-tokens.txt")).collect(),
+                },
+            ],
+        },
+        WhisperVariant {
+            id: "small",
+            label: "small · 均衡",
+            note: "够用，速度与精度平衡",
+            vram: "~2.5 GB",
+            assets: vec![
+                Asset {
+                    path: "whisper-small/small-decoder.int8.onnx",
+                    size: 262226114,
+                    hash: "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-decoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-small/small-encoder.int8.onnx",
+                    size: 112442483,
+                    hash: "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-encoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-small/small-tokens.txt",
+                    size: 816730,
+                    hash: "",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-small/resolve/main/small-tokens.txt")).collect(),
+                },
+            ],
+        },
+        WhisperVariant {
+            id: "medium",
+            label: "medium · 准确",
+            note: "准确度更高，显存占用更大",
+            vram: "~4 GB",
+            assets: vec![
+                Asset {
+                    path: "whisper-medium/medium-decoder.int8.onnx",
+                    size: 571059257,
+                    hash: "595d00a338a365a7bfa0ca7f296cabc639583bef770ab6130df90f49a6412747",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-medium/resolve/main/medium-decoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-medium/medium-encoder.int8.onnx",
+                    size: 374196283,
+                    hash: "1c54582b4d829de0089f6cb63bbbdb3bf7555398bacaf855fbecf1a84dfd193e",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-medium/resolve/main/medium-encoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-medium/medium-tokens.txt",
+                    size: 816730,
+                    hash: "",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-medium/resolve/main/medium-tokens.txt")).collect(),
+                },
+            ],
+        },
+        WhisperVariant {
+            id: "turbo",
+            label: "large-v3-turbo · 推荐",
+            note: "又快又准，16GB 显卡首选",
+            vram: "~4 GB",
+            assets: vec![
+                Asset {
+                    path: "whisper-turbo/turbo-decoder.int8.onnx",
+                    size: 361080764,
+                    hash: "20accd02388482eb3a46bd615631adfdc85e1eb2c7db9ea3f02a40ffe6b81547",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main/turbo-decoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-turbo/turbo-encoder.int8.onnx",
+                    size: 674716297,
+                    hash: "b02dcdf54f348741e93fe732b67d933c8dcb6735655f710640143081db38878b",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main/turbo-encoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-turbo/turbo-tokens.txt",
+                    size: 816730,
+                    hash: "",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-turbo/resolve/main/turbo-tokens.txt")).collect(),
+                },
+            ],
+        },
+        WhisperVariant {
+            id: "large-v3",
+            label: "large-v3 · 最准",
+            note: "最准但最慢，一般不必",
+            vram: "~6 GB",
+            assets: vec![
+                Asset {
+                    path: "whisper-large-v3/large-v3-decoder.int8.onnx",
+                    size: 1008265203,
+                    hash: "ebc6bfd88e162a46cb3edee8a7e727e1dcbc65cabecb19e2573695e4d495e1af",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-large-v3/resolve/main/large-v3-decoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-large-v3/large-v3-encoder.int8.onnx",
+                    size: 766671985,
+                    hash: "d531cf17248acc43e8c09b472a0877055e770877857a5332fc1304b36534ec85",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-large-v3/resolve/main/large-v3-encoder.int8.onnx")).collect(),
+                },
+                Asset {
+                    path: "whisper-large-v3/large-v3-tokens.txt",
+                    size: 816730,
+                    hash: "",
+                    sources: WHISPER_HOSTS.iter().map(|host| format!("https://{host}/csukuangfj/sherpa-onnx-whisper-large-v3/resolve/main/large-v3-tokens.txt")).collect(),
+                },
+            ],
+        },
+    ]
+}
+
+
+/// GPU 翻译模型（NLLB-200 distilled 600M，ONNX fp16，走官方 HF 镜像）
+pub fn gpu_translate_assets() -> Vec<Asset> {
+    let repo = "Xenova/nllb-200-distilled-600M";
+    let hosts = ["hf-mirror.com", "huggingface.co"];
+    let make = |remote: &'static str, local: &'static str, size: u64, hash: &'static str| Asset {
+        path: local,
+        size,
+        hash,
+        sources: hosts
+            .iter()
+            .map(|host| format!("https://{host}/{repo}/resolve/main/{remote}"))
+            .collect(),
+    };
+    vec![
+        make(
+            "onnx/encoder_model_fp16.onnx",
+            "nllb/encoder_model_fp16.onnx",
+            829_418_829,
+            "cd97975bc15c42f1e81990d6d12b91b29c8ee7914ed174fe6dc246545451aa96",
+        ),
+        make(
+            "onnx/decoder_model_fp16.onnx",
+            "nllb/decoder_model_fp16.onnx",
+            930_453_274,
+            "ca4c8cea6faf3acfec6ac9a8e2dbcb12deb95617e39a3eeeabc575c41e9ed5a6",
+        ),
+        make(
+            "tokenizer.json",
+            "nllb/tokenizer.json",
+            17_331_224,
+            "8ac789ad7dabea44d41537822d48c516ba358374c51813e2cba78c006e150c94",
+        ),
+    ]
+}

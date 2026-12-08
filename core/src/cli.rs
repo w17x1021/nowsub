@@ -67,6 +67,14 @@ pub struct Args {
     #[arg(long, default_value = "")]
     pub tokens: String,
 
+    /// Whisper 系模型的 encoder 路径（给出后走 Whisper，否则走 SenseVoice）
+    #[arg(long, default_value = "")]
+    pub encoder: String,
+
+    /// Whisper 系模型的 decoder 路径
+    #[arg(long, default_value = "")]
+    pub decoder: String,
+
     /// silero VAD onnx 路径
     #[arg(long, default_value = "")]
     pub vad_model: String,

@@ -525,9 +525,9 @@ fn run_standalone_server(
     let mut pending: VecDeque<(PendingHandshake, Instant, Rc<Cell<bool>>)> = VecDeque::new();
     let mut latest = None;
     let config = WebSocketConfig {
-        max_write_buffer_size: 256 * 1024,
-        max_message_size: Some(4096),
-        max_frame_size: Some(4096),
+        max_write_buffer_size: 4 * 1024 * 1024,
+        max_message_size: None,
+        max_frame_size: Some(64 * 1024),
         ..Default::default()
     };
 

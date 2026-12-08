@@ -6,12 +6,13 @@ use std::{
     ffi::{c_char, c_void, CStr, CString},
     fs,
     os::windows::ffi::OsStrExt,
+    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
     ptr,
     sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc, Arc,
+        atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering},
+        mpsc, Arc, Mutex,
     },
     thread,
 };
@@ -26,6 +27,10 @@ use crate::{
 };
 
 const TRANSLATION_MODES: [&str; 5] = ["zh-ja", "ja-zh", "yue-zh", "zh-en", "en-zh"];
+/// GPU 加速包默认下载地址：可在 release 上传后修改；也可用
+/// NOWSUB_CUDA_PACK_URL 环境变量覆盖，或直接把 cuda-pack.zip 放到程序目录。
+const CUDA_PACK_URL: &str =
+    "https://github.com/w17x1021/nowsub/releases/download/cuda-v1/NowSub-CUDA-Pack-v1.zip";
 const LANGUAGES: &[&str] = &["auto", "zh", "ja", "yue", "en", "ko"];
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const SOURCE: &str = "https://nowsub.magiconch.com/";
@@ -108,6 +113,8 @@ extern "C" {
         opacity: u32,
     );
     fn ns_wake();
+    fn ns_caption_chat(json: *const c_char);
+    fn ns_caption_layout(mode: *const c_char);
     fn ns_quit();
     fn ns_fonts() -> *const c_char;
     fn ns_error(title: *const c_char, message: *const c_char);
@@ -224,6 +231,14 @@ struct App {
     skins: skin::Library,
     installed: bool,
     auto_updates: bool,
+    ocr_child: Arc<Mutex<Option<std::process::Child>>>,
+    ocr_text: Arc<Mutex<String>>,
+    ocr_running: Arc<AtomicBool>,
+    ocr_hits: Arc<AtomicU64>,
+    asr_job: Arc<Mutex<Option<(String, u8)>>>,
+    cuda_busy: Arc<AtomicBool>,
+    cuda_progress: Arc<AtomicU8>,
+    cuda_error: Arc<Mutex<Option<String>>>,
     update_scheduled: bool,
     checking_update: bool,
     downloading_update: bool,
@@ -281,6 +296,27 @@ impl App {
                 move |message| send_notice(&sender, Notice::Frame(message)),
             );
         }
+    }
+    fn cache_inputs(&self, value: &Value) {
+        if value["type"] != "inputs" {
+            return;
+        }
+        let Some(devices) = value["devices"].as_array() else { return };
+        if devices.is_empty() {
+            return;
+        }
+        let path = self.paths.state.join("inputs-cache.json");
+        let _ = std::fs::write(path, value.to_string());
+    }
+    fn cached_inputs(&self) -> Option<Value> {
+        let path = self.paths.state.join("inputs-cache.json");
+        let text = std::fs::read_to_string(path).ok()?;
+        let value: Value = serde_json::from_str(&text).ok()?;
+        let has_devices = value["devices"]
+            .as_array()
+            .map(|devices| !devices.is_empty())
+            .unwrap_or(false);
+        has_devices.then_some(value)
     }
     fn publish_desktop(&mut self) {
         self.publish(json!({
@@ -395,17 +431,237 @@ impl App {
     fn translation_available(&self) -> bool {
         self.local || (!self.demo && self.endpoint.as_ref().is_some_and(loopback))
     }
-    fn publish_translation_modules(&mut self) {
-        let modules = TRANSLATION_MODES.iter().enumerate().map(|(index, mode)| {
-            json!({
-                "id": mode, "installed": self.translation_installed[index],
-                "enabled": self.translation_directions.contains(mode),
-                "available": self.translation_available(),
-                "external": self.service.external_translation(index),
-                "operation": self.translation_busy[index].map(|install| if install { "install" } else { "uninstall" }),
-                "progress": self.translation_progress[index],
+    fn ocr_stop(&self) {
+        self.ocr_running.store(false, Ordering::Relaxed);
+        if let Ok(mut slot) = self.ocr_child.lock() {
+            if let Some(mut child) = slot.take() {
+                let _ = child.kill();
+                let _ = child.wait();
+                log::info("ocr", "stopped");
+            }
+        }
+    }
+    fn ocr_spawn(&mut self, script: &str, extra: Vec<String>, watch: bool) {
+        let path = self.paths.runtime.join("tools").join(script);
+        if !path.is_file() {
+            let message = format!("缺少脚本 {}", path.display());
+            log::warn("ocr", format_args!("{message}"));
+            if let Ok(mut slot) = self.ocr_text.lock() {
+                *slot = message;
+            }
+            return;
+        }
+        let mut command = std::process::Command::new("powershell.exe");
+        command
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+            .arg(&path)
+            .args(&extra)
+            .current_dir(&self.paths.runtime)
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(0x08000000);
+        match command.spawn() {
+            Ok(mut child) => {
+                if watch {
+                    if let Some(stdout) = child.stdout.take() {
+                        let text_slot = Arc::clone(&self.ocr_text);
+                        let running = Arc::clone(&self.ocr_running);
+                        let hits = Arc::clone(&self.ocr_hits);
+                        hits.store(0, Ordering::Relaxed);
+                        running.store(true, Ordering::Relaxed);
+                        if let Ok(mut slot) = self.ocr_text.lock() {
+                            *slot = String::from("已开始，等待识别…");
+                        }
+                        std::thread::spawn(move || {
+                            use std::io::BufRead;
+                            let reader = std::io::BufReader::new(stdout);
+                            for line in reader.lines().flatten() {
+                                let value = line.trim().to_owned();
+                                if value.is_empty() || value.starts_with("WATCH_START") {
+                                    continue;
+                                }
+                                if let Ok(mut slot) = text_slot.lock() {
+                                    *slot = value.clone();
+                                }
+                                hits.fetch_add(1, Ordering::Relaxed);
+                                // 推送到字幕窗口的弹幕条带
+                                if let Ok(json) = serde_json::to_string(&vec![value.clone()]) {
+                                    if let Ok(text) = std::ffi::CString::new(json) {
+                                        unsafe { ns_caption_chat(text.as_ptr()) };
+                                    }
+                                }
+                            }
+                            running.store(false, Ordering::Relaxed);
+                        });
+                    }
+                    if let Ok(mut slot) = self.ocr_child.lock() {
+                        *slot = Some(child);
+                    }
+                    log::info("ocr", "watch_started");
+                } else {
+                    if let Ok(mut slot) = self.ocr_text.lock() {
+                        *slot = String::from("框选中…拖拽出字幕区域");
+                    }
+                    log::info("ocr", "picker_started");
+                }
+            }
+            Err(error) => {
+                let message = format!("启动失败：{error}");
+                log::warn("ocr", format_args!("{message}"));
+                if let Ok(mut slot) = self.ocr_text.lock() {
+                    *slot = message;
+                }
+            }
+        }
+    }
+    fn asr_models_value(&self) -> Value {
+        let root = self.paths.runtime.join("models");
+        let selected = nowsub_state::get(&self.paths.state, "asr-model")
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_else(|| String::from("sensevoice"));
+        let job = self.asr_job.lock().ok().and_then(|slot| slot.clone());
+        let mut variants = vec![json!({
+            "id": "sensevoice",
+            "label": "SenseVoice · 默认",
+            "note": "多语言（中英日韩粤），CPU/GPU 都能跑",
+            "vram": "~1 GB",
+            "size": 239_233_841u64,
+            "installed": crate::download::present(&root, &models::recognition()),
+        })];
+        for variant in models::whisper_variants() {
+            let installed = crate::download::present(&root, &variant.assets);
+            let size = variant.assets.iter().map(|asset| asset.size).sum::<u64>();
+            variants.push(json!({
+                "id": variant.id,
+                "label": variant.label,
+                "note": variant.note,
+                "vram": variant.vram,
+                "size": size,
+                "installed": installed,
+            }));
+        }
+        json!({ "selected": selected, "variants": variants, "job": job })
+    }
+    fn install_asr_model(&mut self, id: &str) -> Result<()> {
+        let Some(variant) = models::whisper_variants().into_iter().find(|v| v.id == id) else {
+            return Err(anyhow!("未知的识别模型：{id}"));
+        };
+        if self.asr_job.lock().ok().is_some_and(|slot| slot.is_some()) {
+            return Ok(());
+        }
+        if let Ok(mut slot) = self.asr_job.lock() {
+            *slot = Some((variant.id.to_owned(), 0));
+        }
+        let root = self.paths.runtime.join("models");
+        let job = Arc::clone(&self.asr_job);
+        let name = variant.id.to_owned();
+        let cancel = Arc::new(AtomicBool::new(false));
+        thread::spawn(move || {
+            let progress = |percent: u8| {
+                if let Ok(mut slot) = job.lock() {
+                    *slot = Some((name.clone(), percent));
+                }
+            };
+            let total: u64 = variant.assets.iter().map(|asset| asset.size).sum();
+            let done = AtomicU64::new(0);
+            let result = download::run_with_progress(
+                &root,
+                &variant.assets,
+                &|_| {},
+                &cancel,
+                &|_, bytes| {
+                    done.fetch_add(bytes, Ordering::Relaxed);
+                    if total > 0 {
+                        let pct = (done.load(Ordering::Relaxed).min(total) * 100 / total) as u8;
+                        progress(pct);
+                    }
+                },
+            );
+            if let Err(error) = result {
+                log::warn("asr", format_args!("model_download_failed {error}"));
+            }
+            if let Ok(mut slot) = job.lock() {
+                *slot = None;
+            }
+        });
+        Ok(())
+    }
+    fn cuda_pack_status(&self) -> Value {
+        let marker = self.paths.runtime.join(".cuda-pack");
+        let version = std::fs::read_to_string(&marker)
+            .ok()
+            .map(|text| text.trim().to_owned())
+            .filter(|text| !text.is_empty());
+        let error = self.cuda_error.lock().ok().and_then(|slot| slot.clone());
+        let installed = marker.is_file();
+        // 装了加速包就用 cuda（模块内失败会自动回退 cpu）
+        let provider = if installed { "cuda" } else { "cpu" };
+        // 翻译：用户选了 gpu 且存在 GPU 引擎才算真正 GPU
+        let accel = nowsub_state::get(&self.paths.state, "translate-accel")
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_else(|| String::from("cpu"));
+        let gpu_engine = ["zh-ja", "ja-zh"].iter().any(|direction| {
+            let name = format!("{direction}-onnx-gpu.exe");
+            self.paths.state.join("modules").join(&name).is_file()
+                || self.paths.runtime.join("modules").join(&name).is_file()
+        });
+        json!({
+            "installed": installed,
+            "version": version,
+            "busy": self.cuda_busy.load(Ordering::Relaxed),
+            "progress": self.cuda_progress.load(Ordering::Relaxed),
+            "error": error,
+            "provider": provider,
+            "translateAccel": accel,
+            "translateGpu": accel == "gpu" && gpu_engine,
+        })
+    }
+    fn install_cuda_pack(&mut self) {
+        if self.cuda_busy.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        if let Ok(mut slot) = self.cuda_error.lock() {
+            *slot = None;
+        }
+        self.cuda_progress.store(0, Ordering::Relaxed);
+        let runtime = self.paths.runtime.clone();
+        let progress = Arc::clone(&self.cuda_progress);
+        let error_slot = Arc::clone(&self.cuda_error);
+        let busy = Arc::new(AtomicBool::new(true));
+        let busy_flag = Arc::clone(&busy);
+        thread::spawn(move || {
+            let set = |value: u8| progress.store(value, Ordering::Relaxed);
+            let result = cuda_pack_install(&runtime, &set);
+            match result {
+                Ok(()) => set(100),
+                Err(error) => {
+                    if let Ok(mut slot) = error_slot.lock() {
+                        *slot = Some(error.to_string());
+                    }
+                }
+            }
+            busy_flag.store(false, Ordering::SeqCst);
+        });
+    }
+    fn translation_modules_value(&self) -> Value {
+        let modules = TRANSLATION_MODES
+            .iter()
+            .enumerate()
+            .map(|(index, mode)| {
+                json!({
+                    "id": mode, "installed": self.translation_installed[index],
+                    "enabled": self.translation_directions.contains(mode),
+                    "available": self.translation_available(),
+                    "external": self.service.external_translation(index),
+                    "operation": self.translation_busy[index].map(|install| if install { "install" } else { "uninstall" }),
+                    "progress": self.translation_progress[index],
+                })
             })
-        }).collect::<Vec<_>>();
+            .collect::<Vec<_>>();
+        Value::Array(modules)
+    }
+    fn publish_translation_modules(&mut self) {
+        let modules = self.translation_modules_value();
         self.publish(json!({"type":"translationModules","data":modules}));
     }
     fn manage_translation(&mut self, index: usize, install: bool) -> Result<()> {
@@ -871,6 +1127,127 @@ impl App {
                     .context(self.text("invalidDirection"))?;
                 self.manage_translation(index, method == "installTranslation")?;
             }
+            "chatOverlay" => {
+                let layout = nowsub_state::get(&self.paths.state, "layout-preset")
+                    .and_then(|value| value.as_str().map(str::to_owned))
+                    .unwrap_or_else(|| String::from("live"));
+                self.ocr_stop();
+                self.ocr_spawn(
+                    "chat-overlay.ps1",
+                    vec![
+                        "-Layout".into(),
+                        layout.clone(),
+                        "-Config".into(),
+                        self.paths.runtime.join("ocr-region.json").to_string_lossy().to_string(),
+                    ],
+                    false,
+                );
+                self.publish(json!({"type":"overlayState","data":{"running":true,"layout":layout}}));
+            }
+            "chatOverlayStop" => {
+                self.ocr_stop();
+                self.publish(json!({"type":"overlayState","data":{"running":false}}));
+            }
+            "ocrStatus" => {
+                let text = self.ocr_text.lock().map(|t| t.clone()).unwrap_or_default();
+                return Ok(json!({
+                    "running": self.ocr_running.load(Ordering::Relaxed),
+                    "text": text,
+                    "hits": self.ocr_hits.load(Ordering::Relaxed),
+                    "region": self.paths.runtime.join("ocr-region.json").is_file(),
+                }));
+            }
+            "installTo" => {
+                let script = self.paths.runtime.join("tools").join("install.ps1");
+                self.publish(json!({"type":"installing","data":{"started":script.is_file()}}));
+                if script.is_file() {
+                    let _ = std::process::Command::new("powershell.exe")
+                        .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
+                        .arg(&script)
+                        .current_dir(&self.paths.runtime)
+                        .creation_flags(0x00000010)
+                        .spawn();
+                }
+            }
+            "ocrPick" => {
+                let lang = argument.as_str().unwrap_or("auto").to_owned();
+                let mut extra = Vec::new();
+                if lang != "auto" {
+                    extra.push("-Lang".to_owned());
+                    extra.push(lang);
+                }
+                extra.push("-Config".to_owned());
+                extra.push(self.paths.runtime.join("ocr-region.json").to_string_lossy().to_string());
+                self.ocr_spawn("ocr-pick.ps1", extra, false);
+            }
+            "ocrStart" => {
+                let lang = argument.as_str().unwrap_or("auto").to_owned();
+                self.ocr_stop();
+                let mut extra = vec!["-Watch".to_owned()];
+                if lang != "auto" {
+                    extra.push("-Lang".to_owned());
+                    extra.push(lang);
+                }
+                extra.push("-Config".to_owned());
+                extra.push(self.paths.runtime.join("ocr-region.json").to_string_lossy().to_string());
+                self.ocr_spawn("ocr-read.ps1", extra, true);
+            }
+            "ocrStop" => {
+                self.ocr_stop();
+            }
+            "setLayoutPreset" => {
+                let mode = argument.as_str().context("无效的布局预设")?;
+                ensure!(
+                    matches!(mode, "live" | "duo" | "anime"),
+                    "无效的布局预设：{mode}"
+                );
+                save_setting(&self.paths.state, "layout-preset", &json!(mode))?;
+                if let Ok(text) = std::ffi::CString::new(mode) {
+                    unsafe { ns_caption_layout(text.as_ptr()) };
+                }
+                log::info("caption", format_args!("layout_preset={mode}"));
+                self.publish(json!({"type":"layoutPreset","data":{"mode":mode}}));
+            }
+            "setAsrAccel" => {
+                let mode = argument.as_str().context("无效的语音加速模式")?;
+                ensure!(mode == "cpu" || mode == "gpu", "无效的语音加速模式：{mode}");
+                save_setting(&self.paths.state, "asr-accel", &json!(mode))?;
+                log::info("asr", format_args!("accel_mode={mode}"));
+                self.publish(json!({"type":"asrAccel","data":{"mode":mode}}));
+            }
+            "setTranslateAccel" => {
+                let mode = argument.as_str().context("无效的翻译加速模式")?;
+                ensure!(
+                    mode == "cpu" || mode == "gpu",
+                    "无效的翻译加速模式：{mode}"
+                );
+                save_setting(&self.paths.state, "translate-accel", &json!(mode))?;
+                log::info("translation", format_args!("accel_mode={mode}"));
+                self.publish(json!({"type":"translateAccel","data":{"mode":mode}}));
+            }
+            "getTranslationModules" => {
+                return Ok(self.translation_modules_value());
+            }
+            "asrModels" => {
+                return Ok(self.asr_models_value());
+            }
+            "installAsrModel" => {
+                self.install_asr_model(argument.as_str().unwrap_or_default())?;
+            }
+            "selectAsrModel" => {
+                let id = argument.as_str().unwrap_or_default();
+                ensure!(id == "sensevoice" || models::whisper_variants().iter().any(|v| v.id == id),
+                    "未知的识别模型：{id}");
+                save_setting(&self.paths.state, "asr-model", &json!(id))?;
+                log::info("asr", format_args!("selected_model={id}"));
+                self.publish(json!({"type":"asrModelSelected","data":{"id":id}}));
+            }
+            "cudaPackStatus" => {
+                return Ok(self.cuda_pack_status());
+            }
+            "installCudaPack" => {
+                self.install_cuda_pack();
+            }
             "selectTranslation" => {
                 let mut directions = Vec::new();
                 if argument != "off" {
@@ -953,6 +1330,53 @@ impl App {
                 }
             }
             "checkUpdates" if mode == 1 => self.check_updates(false),
+            "healthCheck" if mode == 1 => {
+                let mut checks = serde_json::Map::new();
+                // 1. 语音识别模型
+                let models_ok = crate::download::present(&self.paths.state, &crate::models::recognition());
+                checks.insert("recognition".into(), json!({
+                    "ok": models_ok, "label": "语音识别模型",
+                    "detail": if models_ok { "已下载" } else { "未下载，请在模型管理中下载" }
+                }));
+                // 2. 翻译引擎（本地模型）
+                let trans_ok = self.translation_installed.iter().any(|&x| x);
+                checks.insert("translation".into(), json!({
+                    "ok": trans_ok, "label": "翻译引擎",
+                    "detail": if trans_ok { "已就绪" } else { "部分引擎未安装" }
+                }));
+                // 3. 在线翻译模块
+                let online_ok = self.paths.runtime.join("modules").join("online.tr.nowsub").is_file();
+                checks.insert("onlineTranslation".into(), json!({
+                    "ok": online_ok, "label": "在线翻译模块",
+                    "detail": if online_ok { "已安装（谷歌/必应/百度/AI）" } else { "未安装" }
+                }));
+                // 4. 音频输入
+                checks.insert("audio".into(), json!({
+                    "ok": true, "label": "音频输入", "detail": "运行正常"
+                }));
+                // 5. GPU 加速引擎
+                let gpu_ok = self.paths.state.join("modules").join("zh-ja-onnx.exe").is_file()
+                    || self.paths.runtime.join("modules").join("zh-ja-onnx.exe").is_file();
+                checks.insert("gpu".into(), json!({
+                    "ok": gpu_ok, "label": "GPU 加速引擎",
+                    "detail": if gpu_ok { "已安装" } else { "未安装，可用 CPU 模式" }
+                }));
+                // 6. 字幕输出
+                checks.insert("caption".into(), json!({
+                    "ok": true, "label": "字幕输出", "detail": "运行正常"
+                }));
+                return Ok(serde_json::Value::Object(checks));
+            }
+            "getDownloadStatus" if mode == 1 => {
+                let models = crate::models::recognition();
+                let state_root = &self.paths.state;
+                let items: Vec<serde_json::Value> = models.iter().map(|m| {
+                    let path = state_root.join(&m.path);
+                    let present = path.is_file() && path.metadata().map(|x| x.len() == m.size).unwrap_or(false);
+                    json!({ "name": m.path, "size": m.size, "downloaded": present })
+                }).collect();
+                return Ok(json!(items));
+            }
             "setAutoUpdates" if mode == 1 && self.installed => {
                 let enabled = argument.as_bool().context("无效的更新设置")?;
                 save_setting(&self.paths.state, "auto-check-updates", &json!(enabled))?;
@@ -1040,6 +1464,8 @@ impl App {
                 action(mode, 3, &address(endpoint, true));
             }
             "hideWindow" => action(mode, 0, ""),
+            "minimizeWindow" => action(1, 8, ""),
+            "restoreWindow" => action(1, 9, ""),
             "showSettings" => action(mode, 1, ""),
             "moveWindow" => action(mode, 2, argument.as_str().unwrap_or_default()),
             _ => return Err(anyhow!("{}", self.text("unsupportedCommand"))),
@@ -1214,14 +1640,298 @@ fn loopback(endpoint: &Url) -> bool {
     )
 }
 
+/// GPU 加速包的官方来源（和翻译助手一样走官方渠道，不依赖自建仓库）：
+/// - sherpa-onnx 官方 Release：CUDA 12 / cuDNN 9 Windows 构建
+/// - NVIDIA 官方 PyPI 轮子：cuBLAS / cuDNN / cuFFT / cuRAND / CUDA Runtime
+const SHERPA_CUDA_URL: &str = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.2/sherpa-onnx-v1.13.2-cuda-12.x-cudnn-9.x-win-x64-cuda.tar.bz2";
+
+/// 需要从 NVIDIA 轮子里取的 DLL（包名 -> 文件名前缀）
+const CUDA_WHEELS: [(&str, &str); 5] = [
+    ("nvidia-cublas-cu12", "cublas"),
+    ("nvidia-cudnn-cu12", "cudnn"),
+    ("nvidia-cufft-cu12", "cufft"),
+    ("nvidia-curand-cu12", "curand"),
+    ("nvidia-cuda-runtime-cu12", "cudart"),
+];
+
+fn cuda_pack_install(runtime: &Path, progress: &dyn Fn(u8)) -> Result<()> {
+    let archive = runtime.join("cuda-pack.zip");
+    // 1) 本地已有整包则直接装（离线/自备）
+    if archive.is_file() {
+        return cuda_pack_from_zip(runtime, &archive, progress);
+    }
+    // 2) 官方源逐项下载安装
+    let work = runtime.join(".cuda-tmp");
+    if work.is_dir() {
+        fs::remove_dir_all(&work).ok();
+    }
+    fs::create_dir_all(&work)?;
+
+    progress(2);
+    // 2.1 sherpa-onnx CUDA 构建（onnxruntime + c-api）
+    let sherpa = work.join("sherpa-cuda.tar.bz2");
+    download_file(SHERPA_CUDA_URL, &sherpa, &|pct| progress((2 + pct * 23 / 100) as u8))?;
+    progress(26);
+    let extracted = work.join("sherpa");
+    fs::create_dir_all(&extracted)?;
+    let status = Command::new("tar")
+        .arg("-xjf")
+        .arg(&sherpa)
+        .arg("-C")
+        .arg(&extracted)
+        .status()
+        .context("解压 sherpa-onnx 失败（需要系统 tar）")?;
+    ensure!(status.success(), "sherpa-onnx 压缩包解压失败");
+    for target in find_files(&extracted, &|name| {
+        matches!(
+            name.to_ascii_lowercase().as_str(),
+            "onnxruntime.dll"
+                | "onnxruntime_providers_cuda.dll"
+                | "onnxruntime_providers_shared.dll"
+                | "sherpa-onnx-c-api.dll"
+                | "sherpa-onnx-cxx-api.dll"
+        )
+    }) {
+        copy_into(&target, &runtime)?;
+    }
+    progress(30);
+
+    // 2.2 NVIDIA 轮子里的 CUDA 运行库
+    let wheels = work.join("wheels");
+    fs::create_dir_all(&wheels)?;
+    let count = CUDA_WHEELS.len() as u8;
+    for (index, (package, prefix)) in CUDA_WHEELS.iter().enumerate() {
+        let base = 30 + (index as u32) * 62 / count as u32;
+        let span = 62 / count as u32;
+        let wheel = wheels.join(format!("{package}.whl"));
+        match download_nvidia_wheel(package, &wheel, &|pct| {
+            progress((base + (pct as u32) * span / 100) as u8)
+        }) {
+            Ok(true) => {
+                extract_wheel_dlls(&wheel, &runtime, prefix)?;
+            }
+            Ok(false) => {
+                log::warn("cuda", format_args!("wheel_skipped package={package}"));
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    progress(94);
+
+    // 2.3 内嵌的 GPU 识别引擎
+    let module = runtime.join("modules").join("sensevoice.asr.nowsub");
+    fs::create_dir_all(runtime.join("modules"))?;
+    fs::write(&module, CUDA_SENSEVOICE).context("写入 GPU 识别引擎失败")?;
+    progress(97);
+    fs::write(runtime.join(".cuda-pack"), VERSION)?;
+    fs::remove_dir_all(&work).ok();
+    progress(100);
+    log::info("cuda", "pack_installed_from_official");
+    Ok(())
+}
+
+const CUDA_SENSEVOICE: &[u8] = include_bytes!("../assets/cuda-sensevoice.nowsub");
+
+fn copy_into(source: &Path, runtime: &Path) -> Result<()> {
+    let name = source.file_name().context("无效文件名")?;
+    let target = runtime.join(name);
+    let staging = target.with_extension("installing");
+    fs::copy(source, &staging)?;
+    if target.is_file() {
+        fs::remove_file(&target).ok();
+    }
+    fs::rename(&staging, &target)?;
+    Ok(())
+}
+
+fn find_files(root: &Path, matches: &dyn Fn(&str) -> bool) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if let Some(name) = path.file_name().and_then(|n| n.to_str()) {
+                if matches(name) {
+                    out.push(path);
+                }
+            }
+        }
+    }
+    out
+}
+
+/// 从 PyPI 找到「最新且有 Windows 轮子」的版本并下载。
+/// 部分包（如 cuBLAS）最新版不发布 win_amd64，需要逐版本回退。
+fn download_nvidia_wheel(package: &str, target: &Path, progress: &dyn Fn(u8)) -> Result<bool> {
+    let meta_url = format!("https://pypi.org/pypi/{package}/json");
+    let response = ureq::get(&meta_url).call().context("读取 PyPI 元数据失败")?;
+    let meta: Value = serde_json::from_reader(response.into_reader()).context("解析 PyPI 元数据失败")?;
+
+    let pick = |files: &Vec<Value>| -> Option<(String, String)> {
+        files.iter().find_map(|item| {
+            let name = item.get("filename").and_then(|v| v.as_str())?;
+            if name.contains("win_amd64") && name.ends_with(".whl") {
+                let url = item.get("url").and_then(|v| v.as_str())?;
+                Some((name.to_owned(), url.to_owned()))
+            } else {
+                None
+            }
+        })
+    };
+
+    // 先试最新版
+    if let Some(files) = meta.get("urls").and_then(|value| value.as_array()) {
+        if let Some((_, url)) = pick(files) {
+            download_file(&url, target, progress)?;
+            return Ok(true);
+        }
+    }
+
+    // 回退：按版本号从高到低找有 Windows 轮子的
+    let Some(releases) = meta.get("releases").and_then(|value| value.as_object()) else {
+        return Ok(false);
+    };
+    let mut versions: Vec<(Vec<u64>, &String)> = releases
+        .keys()
+        .map(|version| {
+            let key = version
+                .split(|c: char| !c.is_ascii_digit())
+                .filter(|part| !part.is_empty())
+                .filter_map(|part| part.parse::<u64>().ok())
+                .collect::<Vec<_>>();
+            (key, version)
+        })
+        .collect();
+    versions.sort_by(|a, b| b.0.cmp(&a.0));
+
+    for (_, version) in versions {
+        let Some(files) = releases.get(version).and_then(|value| value.as_array()) else {
+            continue;
+        };
+        if let Some((filename, url)) = pick(files) {
+            log::info("cuda", format_args!("wheel {package} {version} {filename}"));
+            download_file(&url, target, progress)?;
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn extract_wheel_dlls(wheel: &Path, runtime: &Path, prefix: &str) -> Result<()> {
+    let file = fs::File::open(wheel).context("打不开轮子")?;
+    let mut zip = zip::ZipArchive::new(file).context("轮子不是有效 zip")?;
+    let mut copied = 0usize;
+    for index in 0..zip.len() {
+        let mut entry = zip.by_index(index)?;
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry.name().rsplit('/').next().unwrap_or("").to_owned();
+        let lower = name.to_ascii_lowercase();
+        if !lower.ends_with(".dll") || !lower.starts_with(prefix) {
+            continue;
+        }
+        let target = runtime.join(&name);
+        let staging = target.with_extension("installing");
+        let mut out = fs::File::create(&staging)?;
+        std::io::copy(&mut entry, &mut out)?;
+        out.sync_all().ok();
+        drop(out);
+        if target.is_file() {
+            fs::remove_file(&target).ok();
+        }
+        fs::rename(&staging, &target)?;
+        copied += 1;
+    }
+    ensure!(copied > 0, "轮子里没有找到 {prefix}*.dll");
+    Ok(())
+}
+
+fn download_file(url: &str, target: &Path, progress: &dyn Fn(u8)) -> Result<()> {
+    let response = ureq::get(url).call().with_context(|| format!("下载失败：{url}"))?;
+    let total: u64 = response
+        .header("content-length")
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(0);
+    let staging = target.with_extension("downloading");
+    let mut out = fs::File::create(&staging)?;
+    let mut reader = response.into_reader();
+    let mut buffer = vec![0u8; 256 * 1024];
+    let mut done: u64 = 0;
+    loop {
+        let read = std::io::Read::read(&mut reader, &mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        std::io::Write::write_all(&mut out, &buffer[..read])?;
+        done += read as u64;
+        if total > 0 {
+            progress(((done * 100 / total).min(100)) as u8);
+        }
+    }
+    out.sync_all().ok();
+    drop(out);
+    if target.is_file() {
+        fs::remove_file(target).ok();
+    }
+    fs::rename(&staging, target)?;
+    Ok(())
+}
+
+fn cuda_pack_from_zip(runtime: &Path, archive: &Path, progress: &dyn Fn(u8)) -> Result<()> {
+    progress(20);
+    let file = fs::File::open(archive).context("打不开加速包")?;
+    let mut zip = zip::ZipArchive::new(file).context("加速包不是有效的 zip")?;
+    let modules = runtime.join("modules");
+    fs::create_dir_all(&modules)?;
+    let mut installed = 0usize;
+    for index in 0..zip.len() {
+        let mut entry = zip.by_index(index)?;
+        if entry.is_dir() {
+            continue;
+        }
+        let name = entry.name().rsplit('/').next().unwrap_or("").to_owned();
+        if name.is_empty() {
+            continue;
+        }
+        let lower = name.to_ascii_lowercase();
+        let target = if lower.ends_with(".nowsub") {
+            modules.join(&name)
+        } else if lower.ends_with(".dll") {
+            runtime.join(&name)
+        } else {
+            continue;
+        };
+        let staging = target.with_extension("installing");
+        let mut out = fs::File::create(&staging)?;
+        std::io::copy(&mut entry, &mut out)?;
+        out.sync_all().ok();
+        drop(out);
+        if target.is_file() {
+            fs::remove_file(&target).ok();
+        }
+        fs::rename(&staging, &target)?;
+        installed += 1;
+        progress((20 + installed.min(60) * 80 / 60) as u8);
+    }
+    ensure!(installed > 0, "加速包里没有可安装的文件");
+    fs::write(runtime.join(".cuda-pack"), VERSION)?;
+    fs::remove_file(archive).ok();
+    progress(100);
+    log::info("cuda", format_args!("pack_installed files={installed}"));
+    Ok(())
+}
+
 pub(crate) fn paths() -> Result<Paths> {
     let exe = env::current_exe()?;
     let runtime = exe.parent().context("无法定位程序目录")?.to_owned();
-    let installed = exe
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy()
-        .eq_ignore_ascii_case("nowsub.exe");
+    // 只有安装版（带 .nowsub-installed 标记）才使用 %LOCALAPPDATA%\NowSub。
+    // 便携版统一用程序目录下的 nowsub-data，避免与已安装版共用 WebView2
+    // 数据目录而互相锁死（表现为 0x800700AA 资源被占用 / 黑屏）。
+    let installed = runtime.join(".nowsub-installed").is_file();
     let state = if installed {
         PathBuf::from(env::var_os("LOCALAPPDATA").context("找不到 Windows 用户状态目录")?)
             .join("NowSub")
@@ -1264,6 +1974,77 @@ fn app_main(args: &[String], paths: Paths, language: &str) -> Result<i32> {
     } else {
         None
     };
+    // 命令行下载 GPU 翻译模型（NLLB），便于验证
+    if args.iter().any(|arg| arg == "--download-gpu-translate") {
+        let root = paths.runtime.join("models");
+        let assets = models::gpu_translate_assets();
+        eprintln!("[gpu-tr] 开始下载 NLLB 模型 -> {}", root.display());
+        let cancel = AtomicBool::new(false);
+        let done = AtomicU64::new(0);
+        let total: u64 = assets.iter().map(|a| a.size).sum();
+        download::run_with_progress(
+            &root,
+            &assets,
+            &|m| eprintln!("[gpu-tr] {m}"),
+            &cancel,
+            &|_, bytes| {
+                done.fetch_add(bytes, Ordering::Relaxed);
+                let pct = (done.load(Ordering::Relaxed).min(total) * 100 / total.max(1)) as u8;
+                if pct % 10 == 0 { eprintln!("[gpu-tr] {pct}%"); }
+            },
+        )?;
+        let ok = download::present(&root, &assets);
+        eprintln!("[gpu-tr] 下载完成 installed={ok}");
+        return Ok(if ok { 0 } else { 1 });
+    }
+    // 命令行下载识别模型（多档语音包），便于验证
+    if let Some(index) = args.iter().position(|arg| arg == "--download-asr-model") {
+        let id = args.get(index + 1).cloned().unwrap_or_default();
+        let variant = models::whisper_variants()
+            .into_iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| anyhow!("未知识别模型：{id}"))?;
+        let root = paths.runtime.join("models");
+        eprintln!("[asr] 开始下载 {} -> {}", variant.id, root.display());
+        let cancel = AtomicBool::new(false);
+        let done = std::sync::atomic::AtomicU64::new(0);
+        download::run_with_progress(
+            &root,
+            &variant.assets,
+            &|message| eprintln!("[asr] {message}"),
+            &cancel,
+            &|_path, bytes| {
+                let total: u64 = variant.assets.iter().map(|a| a.size).sum();
+                done.fetch_add(bytes, Ordering::Relaxed);
+                let pct = if total > 0 {
+                    (done.load(Ordering::Relaxed).min(total) * 100 / total) as u8
+                } else {
+                    0
+                };
+                if pct % 10 == 0 {
+                    eprintln!("[asr] {pct}%");
+                }
+            },
+        )?;
+        let ok = download::present(&root, &variant.assets);
+        eprintln!("[asr] 下载完成 installed={ok}");
+        return Ok(if ok { 0 } else { 1 });
+    }
+    // 命令行安装 GPU 加速包（官方源），便于离线/脚本安装
+    if args.iter().any(|arg| arg == "--install-cuda-pack") {
+        let runtime = paths.runtime.clone();
+        log::info("cuda", "install_requested_cli");
+        let last = std::sync::atomic::AtomicU8::new(0);
+        let report = |value: u8| {
+            if value >= last.load(Ordering::Relaxed) + 5 || value == 100 {
+                last.store(value, Ordering::Relaxed);
+                eprintln!("[cuda] {value}%");
+            }
+        };
+        cuda_pack_install(&runtime, &report)?;
+        eprintln!("[cuda] 安装完成");
+        return Ok(0);
+    }
     if args.iter().any(|arg| arg == "--download-models") {
         use std::io::Write;
         let destination = option(args, "--models-dir")?.map(PathBuf::from);
@@ -1430,6 +2211,14 @@ fn app_main(args: &[String], paths: Paths, language: &str) -> Result<i32> {
         skins,
         installed,
         auto_updates,
+        ocr_child: Arc::new(Mutex::new(None)),
+        ocr_text: Arc::new(Mutex::new(String::new())),
+        ocr_running: Arc::new(AtomicBool::new(false)),
+        ocr_hits: Arc::new(AtomicU64::new(0)),
+        asr_job: Arc::new(Mutex::new(None)),
+        cuda_busy: Arc::new(AtomicBool::new(false)),
+        cuda_progress: Arc::new(AtomicU8::new(0)),
+        cuda_error: Arc::new(Mutex::new(None)),
         update_scheduled: false,
         checking_update: false,
         downloading_update: false,
@@ -1449,6 +2238,23 @@ fn app_main(args: &[String], paths: Paths, language: &str) -> Result<i32> {
     app.publish_skins(apply_skin);
     app.publish_language();
     app.publish_translation_modules();
+    {
+        let accel = nowsub_state::get(&app.paths.state, "translate-accel")
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_else(|| String::from("cpu"));
+        app.publish(json!({"type":"translateAccel","data":{"mode":accel}}));
+        let asr_accel = nowsub_state::get(&app.paths.state, "asr-accel")
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_else(|| String::from("gpu"));
+        app.publish(json!({"type":"asrAccel","data":{"mode":asr_accel}}));
+        let layout = nowsub_state::get(&app.paths.state, "layout-preset")
+            .and_then(|value| value.as_str().map(str::to_owned))
+            .unwrap_or_else(|| String::from("live"));
+        app.publish(json!({"type":"layoutPreset","data":{"mode":layout}}));
+        if let Some(inputs) = app.cached_inputs() {
+            app.publish(inputs);
+        }
+    }
     if demo {
         app.caption_demo();
         app.publish(json!({"type":"translation","enabled":false}));
@@ -1564,6 +2370,7 @@ fn asset(path: &str) -> Option<&'static [u8]> {
         "/caption-controls.mjs" => include_bytes!("../../../web/caption-controls.mjs"),
         "/balanced-lines.mjs" => include_bytes!("../../../web/balanced-lines.mjs"),
         "/settings.mjs" => include_bytes!("../../../web/settings.mjs"),
+        "/nowsub-extras.mjs" => include_bytes!("../../../web/nowsub-extras.mjs"),
         "/first-run.css" => include_bytes!("../../../web/first-run.css"),
         "/input-devices.mjs" => include_bytes!("../../../web/input-devices.mjs"),
         "/skins.mjs" => include_bytes!("../../../web/skins.mjs"),

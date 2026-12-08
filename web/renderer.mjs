@@ -342,6 +342,7 @@ export function createRenderer(container, raster = container.querySelector('#ras
   let fontSerial = 0;
   let terminalRows = [];
   let terminalTimer;
+  let chatLines = [];
 
   function cancelFade() {
     clearTimeout(hideTimer);
@@ -433,11 +434,13 @@ export function createRenderer(container, raster = container.querySelector('#ras
     }
   }
 
-  function draw(captions, style, translationPlaceholder) {
-    previous = [captions, style, translationPlaceholder];
+  function draw(captions, style, translationPlaceholder, chat = chatLines) {
+    chatLines = Array.isArray(chat) ? chat : [];
+    previous = [captions, style, translationPlaceholder, chatLines];
     clearTimeout(terminalTimer);
     updateAssets(style);
     const texts = captions.filter(Boolean);
+    const preset = (typeof window !== 'undefined' && window.__nowsubLayoutPreset) || 'live';
     const { width, height } = container.getBoundingClientRect();
     const ready = !imageSource || background || backgroundFailed;
     const visible = Boolean(ready && texts.length && width && height);
@@ -461,6 +464,31 @@ export function createRenderer(container, raster = container.querySelector('#ras
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, pixelsWide, pixelsHigh);
     if (!visible) {
+      if (chatLines.length) {
+        // 没有字幕时也能单独显示观众弹幕
+        const chatSize = Math.max(11, Math.min(height * .08, 28));
+        context.setTransform(dpr, 0, 0, dpr, 0, 0);
+        context.globalAlpha = .92;
+        context.textAlign = 'center';
+        context.textBaseline = 'top';
+        context.font = `600 ${chatSize}px system-ui, sans-serif`;
+        let y = Math.max(6, height * .06);
+        for (const line of chatLines.slice(-3)) {
+          context.lineWidth = Math.max(2, chatSize * .12);
+          context.strokeStyle = 'rgba(0,0,0,.8)';
+          context.fillStyle = '#9fd8ff';
+          context.strokeText(line, width / 2, y);
+          context.fillText(line, width / 2, y);
+          y += chatSize * 1.35;
+        }
+        context.globalAlpha = 1;
+        if (!publishFrame && !initialized) {
+          initialized = true;
+          try { backend = initializeGl(composite); } catch { backend = null; }
+        }
+        present(true);
+        return;
+      }
       present(false);
       return;
     }
@@ -540,7 +568,7 @@ export function createRenderer(container, raster = container.querySelector('#ras
       const lines = index ? wrap(text, reference.length) : reference;
       return { font, lines, reference, rows: reference.length, size, spacing };
     });
-    let scale = 1;
+    let scale = preset === 'anime' ? 1.18 : 1;
     let groups = layout(scale);
     const textHeight = () => groups.reduce(
       (total, group) => total + group.size * style.lineHeight * group.rows, gaps * scale);
@@ -553,7 +581,9 @@ export function createRenderer(container, raster = container.querySelector('#ras
       groups = layout(scale);
     }
     const left = (width + leftInset - rightInset) / 2;
-    let baseline = height * .93 - padding;
+    let baseline = preset === 'anime' ? height * .74 - padding
+      : preset === 'duo' ? height * .90 - padding
+      : height * .93 - padding;
     let paintedBounds;
     if (bubble) {
       let longest = 0;
@@ -640,6 +670,27 @@ export function createRenderer(container, raster = container.querySelector('#ras
       context.restore();
     }
     paint(context, style.textColor, style.outlineColor);
+    if (chatLines.length) {
+      // 观众弹幕：顶部小字条带（独立于原字幕绘制）
+      const chatSize = Math.max(11, Math.min(size * .5, height * .06));
+      context.setTransform(dpr, 0, 0, dpr, 0, 0);
+      context.globalAlpha = .92;
+      context.textAlign = 'center';
+      context.textBaseline = 'top';
+      context.font = `600 ${chatSize}px ${family}`;
+      if ('letterSpacing' in context) context.letterSpacing = '0px';
+      const rows = chatLines.slice(-3);
+      let y = Math.max(4, padding * .25);
+      for (const line of rows) {
+        context.lineWidth = Math.max(2, chatSize * .12);
+        context.strokeStyle = 'rgba(0,0,0,.75)';
+        context.fillStyle = '#9fd8ff';
+        context.strokeText(line, width / 2, y);
+        context.fillText(line, width / 2, y);
+        y += chatSize * 1.35;
+      }
+      context.globalAlpha = 1;
+    }
     present(true);
   }
 
@@ -654,5 +705,11 @@ export function createRenderer(container, raster = container.querySelector('#ras
     if (previous) draw(...previous);
   });
 
+  window.__nowsubLayoutChanged = () => { if (previous) draw(...previous); };
+  window.__nowsubSetChat = lines => {
+    chatLines = Array.isArray(lines) ? lines.map(String).filter(Boolean) : [];
+    if (previous) draw(...previous);
+    else if (chatLines.length) draw([], defaultStyle, false, chatLines);
+  };
   return draw;
 }

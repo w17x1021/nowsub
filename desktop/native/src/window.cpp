@@ -800,6 +800,11 @@ void Host::open(View& view, bool active) {
         }
     }
     if (view.mode == SettingsView) keep_window_on_screen(view.hwnd, true);
+    // 最小化状态下再次打开时先还原，否则后续 wanted 判断会跳过显示
+    if (IsIconic(view.hwnd)) {
+        ShowWindow(view.hwnd, SW_RESTORE);
+        if (active) SetForegroundWindow(view.hwnd);
+    }
     if (!view.wanted) {
         view.wanted = true;
         if (view.mode) {
@@ -882,6 +887,20 @@ HRESULT Host::init(View& view, unsigned serial, ICoreWebView2Controller* control
         flags->put_IsStatusBarEnabled(FALSE);
         ComPtr<ICoreWebView2Settings3> shortcuts;
         if (SUCCEEDED(flags.As(&shortcuts))) shortcuts->put_AreBrowserAcceleratorKeysEnabled(FALSE);
+    }
+    // 设置窗口的右键菜单：WebView 会吞掉右键，这里接管后弹出与字幕浮窗相同的菜单
+    if (view.mode == SettingsView) {
+        ComPtr<ICoreWebView2_11> modern;
+        if (SUCCEEDED(view.web.As(&modern))) {
+            EventRegistrationToken menu_token{};
+            modern->add_ContextMenuRequested(
+                Callback<ICoreWebView2ContextMenuRequestedEventHandler>(
+                    [&view](ICoreWebView2*, ICoreWebView2ContextMenuRequestedEventArgs* args) {
+                        args->put_Handled(TRUE);
+                        if (view.host) view.host->menu();
+                        return S_OK;
+                    }).Get(), &menu_token);
+        }
     }
     EventRegistrationToken token{};
     const auto document = view.document();
@@ -1218,7 +1237,8 @@ extern "C" int ns_run(void* app, const char* runtime, const char* state, bool st
         wcscpy_s(host.tray.szTip, host.text("captionTitle").c_str());
         ns_drain(app);
         host.update_tray();
-        if (host.caption_options.visible) host.open(host.caption, !standalone && !show_settings);
+        // 启动时同时显示字幕浮窗和设置窗口（--show-settings 时两者都开）
+        if (host.caption_options.visible) host.open(host.caption, !standalone);
         if (show_settings) host.open(host.settings, true);
         HRESULT hr = CreateCoreWebView2EnvironmentWithOptions(nullptr, host.profile.c_str(), nullptr,
             Callback<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler>(
@@ -1383,6 +1403,23 @@ extern "C" bool ns_open_link(int mode, const char* text) {
         ShellExecuteW(hwnd, L"open", address.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) > 32;
 }
 
+extern "C" void ns_caption_layout(const char* mode) {
+    if (!running || !mode || !*mode) return;
+    if (!running->caption.web) return;
+    const std::string message = std::string("{\"type\":\"layout\",\"mode\":\"") + mode + "\"}";
+    const auto wide_message = wide(message.c_str());
+    running->caption.web->PostWebMessageAsJson(wide_message.c_str());
+}
+
+extern "C" void ns_caption_chat(const char* lines) {
+    if (!running || !lines || !*lines) return;
+    if (!running->caption.web) return;
+    // 用消息投递而不是执行脚本，避免打断字幕 WebSocket
+    const std::string message = std::string("{\"type\":\"chat\",\"lines\":") + lines + "}";
+    const auto wide_message = wide(message.c_str());
+    running->caption.web->PostWebMessageAsJson(wide_message.c_str());
+}
+
 extern "C" void ns_window(int mode, int command, const char* text) {
     if (!running) return;
     auto& view = mode ? running->settings : running->caption;
@@ -1407,6 +1444,8 @@ extern "C" void ns_window(int mode, int command, const char* text) {
     if (command == 5) PostMessageW(running->dispatch, ImportSkin, 0, 0);
     if (command == 6 && running->caption.wanted)
         SetWindowPos(running->caption.hwnd, HWND_TOP, 0, 0, 0, 0, ZOrderOnly);
+    if (command == 8) ShowWindow(view.hwnd, SW_MINIMIZE);
+    if (command == 9) ShowWindow(view.hwnd, SW_RESTORE);
     if (command == 7 && text && *text && running->effect_to_drag.empty()) {
         running->effect_to_drag = wide(text);
         PostMessageW(running->dispatch, DragEffect, 0, 0);

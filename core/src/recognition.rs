@@ -33,7 +33,7 @@ impl RecognizerModule {
 
     pub fn create(&self, args: &Args) -> Result<Recognizer<'_>> {
         let config = serde_json::to_vec(
-            &json!({"model":args.model,"tokens":args.tokens,"language":args.sv_language(),
+            &json!({"model":args.model,"tokens":args.tokens,"encoder":args.encoder,"decoder":args.decoder,"language":args.sv_language(),
             "threads":args.num_threads,"use_itn":args.use_itn,"debug":args.debug}),
         )?;
         let raw = unsafe { ((*self.api).open)(Bytes::borrowed(&config)) };

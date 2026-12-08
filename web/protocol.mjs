@@ -113,3 +113,17 @@ export function captionLines(data) {
   const count = placeholder && data.translation.count === 2 ? 2 : 1;
   return [original, ...Array(count).fill(placeholder ? original : '')];
 }
+
+// 双通道：chat=观众弹幕，speech=语音字幕（缺省按 speech 处理，保持向后兼容）
+export function captionChannel(data) {
+  const value = typeof data?.channel === 'string' ? data.channel.toLowerCase() : '';
+  return value === 'chat' ? 'chat' : 'speech';
+}
+
+// 布局预设 -> 上下分区比例（上区占比）
+export function layoutSplit(preset) {
+  if (preset === 'duo') return 0.5;
+  if (preset === 'anime') return 0.7;
+  return 0.6;
+}
+

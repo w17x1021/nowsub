@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="查看 NowSub！实时字幕的版本更新记录并下载。">
+  <title>更新记录 · NowSub！</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/home.css">
+  <script type="module" src="/home.mjs"></script>
+</head>
+<body class="home">
+  <main class="home-content">
+    <header>
+      <p class="home-brand">NowSub！</p>
+      <h1>更新记录</h1>
+      <a class="home-download" href="https://pan.quark.cn/s/e40e5ab12d9c">夸克网盘下载</a>
+      <a data-download hidden>官方直链</a>
+      <a href="/">返回首页</a>
+    </header>
+    <section aria-labelledby="release-0229">
+      <h2 id="release-0229">v0.2.29 <time datetime="2026-12-06">2026 年 12 月 6 日</time></h2>
+      <ul>
+        <li>修复选择「漫画对话框」后，网页源和 Spout2 无法显示漫画气泡的问题。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-0228">
+      <h2 id="release-0228">v0.2.28 <time datetime="2026-12-05">2026 年 12 月 5 日</time></h2>
+      <ul>
+        <li>修复一键添加字幕到绘动时，便携版已经打开仍可能报错的问题。</li>
+        <li>字幕浮窗为长句留出更多显示空间，原文和译文继续分行显示。</li>
+        <li>字幕排版可调整文字颜色、描边颜色和描边宽度，也可以恢复皮肤配色。滑条支持直接输入数值和滚轮微调。</li>
+        <li>在设置中调整窗体不透明度时，字幕浮窗会同时预览变化。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-0227">
+      <h2 id="release-0227">v0.2.27 <time datetime="2026-12-03">2026 年 12 月 3 日</time></h2>
+      <ul>
+        <li>支持同时运行多个 NowSub 实例。字幕端口被占用时自动顺延，复制的 OBS 网页源地址会指向当前实例。</li>
+        <li>首次打开时可直接选择麦克风、系统声音，也可进入设置选择其他输入，或从声核效果器取音。</li>
+        <li>可在识别过程中调整字幕断句，包括字数、标点、静音时间和单句时限。新版还可单独调整语音检测灵敏度。</li>
+        <li>「字幕排版」新增覆盖字体选项，可让字幕使用选定的字体。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-0226">
+      <h2 id="release-0226">v0.2.26 <time datetime="2026-12-03">2026 年 12 月 3 日</time></h2>
+      <ul>
+        <li>重启后恢复已开启的实时翻译方向，并继续未完成的模型下载。安装成功后自动开启对应方向。</li>
+        <li>修复切换人声输入后显示为「默认」的问题，并修复识别模型在中文路径下的加载问题。</li>
+        <li>字幕浮窗可以拖出屏幕一半。设置中选择「重启服务」会重新启动 NowSub，恢复翻译和人声输入设置。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-0225">
+      <h2 id="release-0225">v0.2.25 <time datetime="2026-12-01">2026 年 12 月 1 日</time></h2>
+      <ul>
+        <li>实时翻译按每条字幕实际识别出的语言选择译向。开启「日语 → 中文」后，识别到日文就会生成中文译文。</li>
+        <li>新增「漫画对话框」字幕皮肤，并支持导入自带网页布局的皮肤。</li>
+        <li>配合新版绘动，字幕挂件会显示对应角色的字幕。再次添加时会更新现有挂件，并自动开启字幕输入。</li>
+        <li>设置窗口可以拖到屏幕边缘，仅保留一部分在屏幕内。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-0223">
+      <h2 id="release-0223">v0.2.23 <time datetime="2026-12-01">2026 年 12 月 1 日</time></h2>
+      <ul>
+        <li>在「额外输出 → 网页源」可以直接把实时字幕添加到绘动。在绘动确认后，字幕会加入当前画面。需要支持添加源的绘动版本。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-0222">
+      <h2 id="release-0222">v0.2.22 <time datetime="2026-11-30">2026 年 11 月 30 日</time></h2>
+      <ul>
+        <li>设置窗在拖动、缩放和切换屏幕后保持在屏幕可用范围内。</li>
+        <li>人声输入菜单限制在设置窗内，设备较多时可在菜单中滚动查看。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-0221">
+      <h2 id="release-0221">v0.2.21 <time datetime="2026-11-30">2026 年 11 月 30 日</time></h2>
+      <ul>
+        <li>修复「关于」页的「最近更新」为空，显示最近一个已发布版本的改动。</li>
+        <li>实时字幕效果器更新至 v0.1.8。在支持唯一实例的声核中，再次添加会移动原实例，FX 与 VST3 共用同一个位置。</li>
+        <li>改善自动更新的网络连接，修复部分在线 Aud-IO 音源未显示在人声输入列表的问题。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-0220">
+      <h2 id="release-0220">v0.2.20 <time datetime="2026-11-30">2026 年 11 月 30 日</time></h2>
+      <ul>
+        <li>支持从声核和兼容 VST3 的宿主直接接收人声。在「语音识别」的「宿主效果器输入」中可找到两种效果器和添加方法。</li>
+        <li>效果器连接后自动锁定为「人声输入」，并显示宿主类型和效果器版本号。旁通时保留当前选择，效果器移除或离线后恢复原输入。</li>
+        <li>双击声核里的「实时字幕」可直接打开 NowSub！的「语音识别」设置。</li>
+        <li>实时翻译设置改为满宽列表。「关于」页新增 QQ 反馈群入口。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-0219">
+      <h2 id="release-0219">v0.2.19 <time datetime="2026-11-30">2026 年 11 月 30 日</time></h2>
+      <ul>
+        <li>Windows 安装版自带初雪来信、月夜来信、樱雨物语、草莓奶油、薄荷汽水、星轨协议和命令提示行七款皮肤。</li>
+        <li>在「关于」页开启自动检查更新。发现新版后，可在应用内查看版本并下载安装。</li>
+        <li>记住选定的人声输入，重启后恢复。可选择系统麦克风、输出回环或声核的 Aud-IO 音源。</li>
+        <li>新增 Spout2 字幕输出，可单独设定画布尺寸。桌面浮窗和 OBS 网页源使用同一套字幕排版。</li>
+        <li>可按需启用多条翻译方向，同时显示原文和译文，译文更新时保留字幕位置。字号、字距和行高可统一调整。</li>
+        <li>设置界面支持多语言，并跟随当前字幕皮肤配色。可拖入皮肤包，也可从皮肤菜单打开入库文件。</li>
+      </ul>
+    </section>
+    <section aria-labelledby="release-010">
+      <h2 id="release-010">v0.1.0 <time datetime="2026-11-29">2026 年 11 月 29 日</time></h2>
+      <p>首个公开预览版，支持本地实时识别、桌面字幕窗口和 OBS 网页源。</p>
+      <a href="https://github.com/itorr/nowsub/releases/tag/v0.1.0">查看预览版说明</a>
+    </section>
+  </main>
+</body>
+</html>

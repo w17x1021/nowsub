@@ -28,6 +28,7 @@ pub fn start(
         let mut style = Map::new();
         let mut list_inputs = false;
         let mut connection_failed = false;
+        let mut saw_inputs = false;
         const RETRY: Duration = Duration::from_millis(350);
         while !shutdown.load(Ordering::Relaxed) {
             if let Ok((mut socket, _)) = tungstenite::connect(endpoint.as_str()) {
@@ -53,7 +54,15 @@ pub fn start(
                     .all(|item| socket.send(Message::Text(item.to_string())).is_ok())
                 {
                     let mut saw_audcore = false;
+                    let mut last_beat = std::time::Instant::now();
                     'connected: while !shutdown.load(Ordering::Relaxed) {
+                        // heartbeat 保活：服务端约 15s 空闲会断开
+                        if last_beat.elapsed() >= Duration::from_secs(5) {
+                            last_beat = std::time::Instant::now();
+                            if socket.send(Message::Text("{\"type\":\"ping\"}".to_owned())).is_err() {
+                                break 'connected;
+                            }
+                        }
                         for item in commands.try_iter().take(64) {
                             remember(
                                 &item,
@@ -72,6 +81,9 @@ pub fn start(
                                 if let Ok(value) = serde_json::from_str(&text) {
                                     let value: Value = value;
                                     if value["type"] == "inputs" {
+                                        if value["devices"].is_array() && !value["devices"].as_array().unwrap().is_empty() {
+                                            saw_inputs = true;
+                                        }
                                         if value["locked"] == true {
                                             saw_audcore = true;
                                         } else if saw_audcore && value["locked"] == false {
@@ -89,14 +101,17 @@ pub fn start(
                                     e.kind(),
                                     io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
                                 ) => {}
-                            Err(_) => break,
+                            Err(error) => {
+                                log::warn("connection", format_args!("caption_api_error {error}"));
+                                break;
+                            }
                         }
                     }
                 }
                 let _ = socket.close(None);
                 if !shutdown.load(Ordering::Relaxed) {
                     log::warn("connection", "caption_api_disconnected");
-                    if list_inputs {
+                    if list_inputs && !saw_inputs {
                         notify(json!({"type":"inputs","offline":true}));
                     }
                 }

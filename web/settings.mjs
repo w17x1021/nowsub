@@ -518,6 +518,8 @@ export function mountSettings(host) {
   });
   apiDocs.addEventListener('click', () => void call('openApiDocs'));
   document.querySelector('[data-action="hide"]').addEventListener('click', () => void call('hideWindow'));
+document.querySelector('[data-action="minimize"]')?.addEventListener('click', () => void call('minimizeWindow'));
+document.querySelector('[data-action="install"]')?.addEventListener('click', () => void call('installTo'));
   if (typeof host.moveWindow === 'function') {
     settingsPane.querySelector('.settings-resize').hidden = false;
     document.querySelector('.settings').addEventListener('pointerdown', event => {
