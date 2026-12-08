@@ -1157,6 +1157,12 @@ impl App {
                     "region": self.paths.runtime.join("ocr-region.json").is_file(),
                 }));
             }
+            "refreshDesktop" => {
+                self.publish_desktop();
+                if let Some(inputs) = self.cached_inputs() {
+                    self.publish(inputs);
+                }
+            }
             "installTo" => {
                 let script = self.paths.runtime.join("tools").join("install.ps1");
                 self.publish(json!({"type":"installing","data":{"started":script.is_file()}}));

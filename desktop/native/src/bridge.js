@@ -85,6 +85,7 @@
     openApiDocs: () => call("openApiDocs"), hideWindow: () => call("hideWindow"),
     minimizeWindow: () => call("minimizeWindow"),
     installTo: () => call("installTo"),
+    refreshDesktop: () => call("refreshDesktop"),
     showSettings: () => call("showSettings"), moveWindow: edge => call("moveWindow", edge)
   })});
 })();

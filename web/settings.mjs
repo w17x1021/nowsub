@@ -112,6 +112,7 @@ export function mountSettings(host) {
   }
 
   for (const button of effectFiles) wireEffectFile(button, button.dataset.effectFile);
+void call('refreshDesktop');
   wireEffectFile(welcomeFx, 'fx');
   for (const button of welcomeTiles) {
     const choice = button.dataset.welcomeInput;
